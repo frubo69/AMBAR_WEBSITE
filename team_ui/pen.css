@@ -1,0 +1,166 @@
+/* ── запись голосового и кружка (pen.js) ──
+   Размеры — как у записи в приложении на айфоне (ios/STAR/Record). Место полосы, круга и кнопок даёт pen.js по кнопкам самого чата:
+   --clip и --clip-w — скрепка, --field — поле, --key и --lift — середина микрофона от левого края и от низа, --row — высота нижней
+   строки поля, --strip-w — ширина полосы прослушивания, --rest — сколько от неё до правого края. Двигает pen.js через translate, scale и opacity — здесь их не трогать. */
+/* Кнопка записи под пальцем набухает, как стекло у телеграма, и светлеет; ход и знак — в kind.js. */
+#amt .recKey{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#amt#amt#amt .room:not([data-wallpaper$="-day"]) .recKey.recArming{--pane:#ffffff66}
+#amt#amt .recKey.recArming>svg{transform:none}
+/* Идёт запись — на месте кнопок чата её полоса и круг: здесь или поверх страницы, у приложения. Трижды #amt — старше правила
+   о нажатой кнопке: палец всё ещё лежит на микрофоне, а его место под кругом пусто. */
+#amt#amt#amt .compose.taken>:is(.plus,.write,.mic){opacity:0;pointer-events:none}
+#amt .recordArea{position:absolute;inset:0;pointer-events:none}
+#amt .pen{position:absolute;inset:0;--ink:#fff;color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#amt .room[data-wallpaper$="-day"] .pen{--ink:#000}
+#amt .pen button{touch-action:manipulation;pointer-events:auto;transition:none}
+#amt .pen :is(.penStop,.penCut,.penSend){opacity:0}
+#amt .pen button:disabled{pointer-events:none}
+#amt .pen :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#amt .pen :is(.penPane,.penKey,.penShell){
+ background:var(--pane);box-shadow:var(--pane-rim);-webkit-backdrop-filter:var(--pane-look);backdrop-filter:var(--pane-look)
+}
+
+/* Полоса: точка, время, «влево — отмена». */
+#amt .penPane{position:absolute;inset-block:0;border-radius:21px;overflow:hidden;pointer-events:auto}
+#amt .penFace{position:absolute;left:var(--clip);bottom:0;height:var(--row);pointer-events:none}
+#amt .penDot{position:absolute;left:16px;top:calc(50% - 5px);width:10px;height:10px}
+#amt .penDot>i{display:block;width:100%;height:100%;border-radius:50%;background:#ff2d55}
+#amt .penDot.on>i{animation:penBlink .5s linear infinite alternate}
+@keyframes penBlink{0%,45.46%{opacity:1}90.91%,100%{opacity:0}}
+#amt .pen time{color:inherit;opacity:1;margin:0;float:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+#amt .penClock{position:absolute;left:52px;line-height:var(--row);font-size:15px;font-weight:400;letter-spacing:-.2px}
+#amt .penHint{position:absolute;bottom:0;transform:translateX(-50%);pointer-events:none}
+#amt .penSway{display:flex;align-items:center;gap:5px;height:var(--row);font-size:14px;letter-spacing:-.15px;white-space:nowrap}
+#amt .penSway>svg{flex:none;width:9px;height:18px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#amt .penStop{
+ position:absolute;left:50%;bottom:0;height:var(--row);padding:0 12px;transform:translateX(-50%);
+ font-size:17px;letter-spacing:-.4px;color:var(--blue);white-space:nowrap
+}
+/* Ответ на сообщение — там же и такой же, как над полем (ref.css). */
+#amt#amt#amt .pen .penQuote{position:absolute;inset:0 0 auto;margin:0;transition:none}
+#amt#amt .penQuote .ref{gap:0;margin:0;padding:0;animation:none}
+
+/* Круг под пальцем: ядро и две волны. */
+#amt .penOrb{position:absolute;left:var(--key);bottom:var(--lift);width:0;height:0;pointer-events:none}
+#amt .penBody{position:absolute;inset:-136px;display:grid;place-items:center}
+#amt .penSea{position:absolute;inset:0;width:100%;height:100%}
+#amt .penCore{position:relative;display:grid;place-items:center;width:99px;height:99px;border-radius:50%;background:var(--paint);box-shadow:inset 0 0 0 .66px #fff3;color:#fff}
+#amt .penCore>span{grid-area:1/1;display:grid;place-items:center}
+#amt .penCore>.penHalt{position:absolute;inset:0;border-radius:50%}
+#amt .penHalt .tmRing{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.76;stroke-linecap:round}
+#amt .penGo{position:absolute;left:calc(var(--key) - 49.5px);bottom:calc(var(--lift) - 49.5px);width:99px;height:99px;border-radius:50%}
+
+/* Замок над кругом, он же пауза. */
+#amt .penLatch{position:absolute;left:calc(var(--key) - 20px);bottom:calc(var(--lift) + 86px);width:40px;height:72px;pointer-events:none}
+#amt .penShell{position:absolute;left:0;top:0;width:40px;height:72px;border-radius:20px}
+#amt .penIn{position:absolute;inset:0}
+#amt .penLock{position:absolute;left:8px;top:10px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#amt .penLatchTip{position:absolute;left:11px;top:51px;width:18px;height:10px}
+#amt .penLatchTip svg{display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#amt .penPause{position:absolute;left:-8px;top:32px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center}
+#amt .penPause:disabled{opacity:1}
+#amt .shut .penShell{background:var(--pane)}
+
+/* Кнопки-стёкла: корзина, «дальше», другая камера, вспышка. */
+#amt .penKey{position:absolute;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:inherit}
+#amt .penKey:disabled{opacity:1}
+#amt .penKey::after{content:"";position:absolute;inset:-4px}
+#amt .penBin{left:var(--clip);bottom:0;width:var(--clip-w);height:var(--clip-w)}
+#amt .penMore{left:calc(var(--key) - 20px);top:-62px}
+#amt :is(.penFlip,.penLight){left:calc(var(--clip) + var(--clip-w) / 2 - 20px);top:-48px}
+#amt .penLight{margin-left:51px}
+
+/* Полоса прослушивания. */
+#amt .penCut{
+ position:absolute;left:calc(var(--field) + 3px);bottom:5px;width:calc(var(--strip-w) - 60px);height:calc(var(--row) - 8px);
+ border-radius:99px;color:#fff;touch-action:none
+}
+#amt .penCut.on{pointer-events:auto;cursor:pointer}
+#amt .penCut:not(.on) *{pointer-events:none}
+#amt .penFill{position:absolute;inset-block:0;border-radius:99px;background:var(--paint)}
+#amt .penLines{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;pointer-events:none}
+#amt .penLines:first-child{color:var(--ink);opacity:.4}
+#amt .penFill~.penLines{opacity:.5}
+#amt .penFill~.penLines~.penLines{opacity:1}
+#amt :is(.penFilm,.penVeil){display:none}
+#amt .penGrip{position:absolute;top:calc(50% - 6px);width:3px;height:12px;border-radius:1.5px;background:#fff;cursor:ew-resize}
+#amt .penGrip::after{content:"";position:absolute;inset:-14px -10px}
+#amt .penPill{
+ position:absolute;top:calc(50% - 11px);display:flex;align-items:center;justify-content:space-between;width:63px;height:22px;padding:0 7px 0 8px;
+ border-radius:11px;background:linear-gradient(#ffffff1a,#ffffff1a),var(--paint);color:#fff;
+ font-size:13px;font-weight:600;letter-spacing:-.1px
+}
+#amt .penPill>time{font:inherit;letter-spacing:inherit}
+#amt .penPill>span{display:grid;place-items:center;width:11px}
+#amt .penPill.narrow{width:27px;justify-content:center;padding:0}
+#amt .penPill.narrow>time{display:none}
+#amt .penSend{
+ position:absolute;right:calc(var(--rest) + 3px);bottom:3px;width:40px;height:calc(var(--row) - 6px);display:grid;place-items:center;border-radius:99px;
+ background:linear-gradient(#ffffff26,#fff0 45%,#fff0 80%,#ffffff12),var(--paint);box-shadow:var(--send-rim);color:#fff
+}
+/* У кружка в полосе кадры ролика: цветные только края, слушают его в самом круге. */
+#amt .penOfRound :is(.penLines,.penPill){display:none}
+#amt .penOfRound .penFilm{display:block;position:absolute;left:0;top:0;height:100%;border-radius:99px 0 0 99px}
+#amt .penOfRound .penCut{overflow:hidden}
+#amt .penOfRound .penFill{background:none;box-shadow:inset 16px 0 var(--paint),inset -16px 0 var(--paint)}
+#amt .penOfRound .penVeil{display:block;position:absolute;inset-block:0;background:#00000080}
+#amt .penVeil~.penVeil{right:0}
+
+/* Кружок: чат под мутью, круг с камерой, по краю — время. Круг выше шапки, а полоса записи — выше круга. */
+#amt .penRound{position:absolute;inset:0;z-index:5;padding-top:var(--team-top);pointer-events:auto;touch-action:none}
+#amt .room:has(>.penRound)>footer{z-index:6}
+#amt .penRound.gone{pointer-events:none}
+#amt :is(.penFog,.penGlow){position:absolute;inset:0;pointer-events:none}
+#amt .penFog{background:#101014e0}
+#amt .room[data-wallpaper$="-day"]>.penRound .penFog{background:#f2f3f7e0}
+#amt .penGlow{opacity:0}
+#amt .penDisc{position:absolute;border-radius:50%;overflow:hidden;background:#1c1c1e;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#amt .penDisc:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+#amt .penDisc :is(video,canvas){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#amt .penFilms{position:absolute;inset:0;opacity:0;pointer-events:none}
+#amt .penDisc>.penHaze{inset:-8%;width:116%;height:116%;filter:blur(12px)}
+#amt .penShine,#amt .penShine>i{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none}
+#amt .penShine{visibility:hidden;opacity:0;transition:opacity .25s .1s,visibility 0s .35s}
+#amt .penRound.wait .penShine{visibility:visible;opacity:1;transition:none}
+#amt .penShine>i{-webkit-mask-image:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask-image:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
+#amt .penShine::before,#amt .penShine>i::before{
+ content:"";position:absolute;top:0;bottom:0;left:-200px;width:200px;background:linear-gradient(90deg,#fff0,#ffffff1a,#fff0)
+}
+#amt .penShine>i::before{background:linear-gradient(90deg,#fff0,#ffffff40,#fff0)}
+#amt .penRound.wait :is(.penShine,.penShine>i)::before{animation:penShine 1s ease-out infinite}
+@keyframes penShine{to{left:120%}}
+#amt .penRing{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+#amt .penRing circle{fill:none;stroke:#fff9;stroke-linecap:round;stroke-dasharray:1 2;stroke-dashoffset:1}
+#amt .penMute{position:absolute;left:calc(50% - 12px);bottom:12px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#0000004d;color:#fff;opacity:0;pointer-events:none}
+@supports (-webkit-touch-callout:none){
+ #amt .penFog{background:#1c1c1ea6;-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8)}
+ #amt .room[data-wallpaper$="-day"]>.penRound .penFog{background:#ffffff99}
+}
+@media (hover:hover) and (pointer:fine){
+ #amt .penFog{background:#1c1c1ea6;-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8)}
+ #amt .room[data-wallpaper$="-day"]>.penRound .penFog{background:#ffffff99}
+}
+
+/* Корзина на месте скрепки и её же цвета: в неё прыгает красная точка, или в ней пропадает удалённая запись. */
+#amt .compose>.recBin{position:absolute;z-index:4;bottom:0;left:0;width:40px;height:40px;display:block;color:var(--ink,#fff);pointer-events:none}
+#amt .room[data-wallpaper$="-day"] .recBin{--ink:var(--tInk)}
+#amt .compose>.recBin.fromDot{color:#ff3b30}
+#amt .compose>.recBin svg{display:block;overflow:visible}
+#amt .recBin :is(.binBody,.binCap,.binDot){transform-box:view-box}
+#amt .recBin .binBody{transform-origin:20px 30px}
+#amt .recBin .binCap{transform-origin:20px 13px}
+#amt .recBin .binDot{transform-origin:20px 20px}
+
+@media(prefers-reduced-motion:no-preference){
+ #amt .penSway{animation:penSway 1s ease-in-out infinite alternate}
+ #amt .penLatch:not(.shut) .penLatchTip>svg{animation:penNudge .55s ease-in-out infinite alternate}
+ #amt .penLatch:not(.shut) .penBow{animation:penBow .55s ease-in-out infinite alternate}
+ /* Под пальцем стекло набухает, а значок сжимается. */
+ #amt :is(.penKey,.penPause)>*{transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+ #amt :is(.penKey,.penPause):active>*{transform:scale(.88);transition-duration:.12s}
+ #amt .pen .penKey{transition:transform .28s cubic-bezier(.3,1.5,.5,1)}
+ #amt .pen .penKey:active{transform:scale(1.12);transition-duration:.14s}
+}
+@keyframes penSway{to{transform:translateX(-6px)}}
+@keyframes penNudge{to{transform:translateY(-3.5px)}}
+@keyframes penBow{to{transform:translateY(-1.2px)}}

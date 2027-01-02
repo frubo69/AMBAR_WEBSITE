@@ -341,6 +341,19 @@ struct NoteFieldTests {
         #expect(abs(many.height - five) <= 1.5 && many.text.isScrollEnabled)
     }
 
+    @Test func `курсор в конце длинной подписи — под строкой остаётся отступ, а посередине поле лишнего не листает`() {
+        for kind in [NoteField.Kind.card, .photo] {
+            let text = field(kind, Array(repeating: "строка", count: 12).joined(separator: "\n")).text
+            let low = text.contentSize.height - text.bounds.height
+            text.contentOffset.y = 0
+            text.scrollRectToVisible(text.caretRect(for: text.endOfDocument), animated: false)
+            #expect(low > 100 && abs(text.contentOffset.y - low) < 0.5)
+            text.contentOffset.y = 0
+            text.scrollRectToVisible(CGRect(x: 0, y: 150, width: 2, height: 20), animated: false)
+            #expect(text.contentOffset.y > 0 && text.contentOffset.y < low - 20)
+        }
+    }
+
     @Test func `справа место кнопке, а под снимком — словам во всю ширину`() {
         #expect(field(.card, "слово").text.bounds.width == 364 - 46 && field(.photo, "слово").text.bounds.width == 364)
     }

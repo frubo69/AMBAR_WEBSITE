@@ -31,7 +31,6 @@
  -webkit-mask-image:none;mask-image:none;clip-path:none
 }
 #amt#amt .tsActive>.feed:has(.tsCurrent){--after:calc(var(--ts-size) * 2 + 19px)}
-@media(prefers-reduced-motion:no-preference){#amt#amt .room:not(:has(>.themeStage))>.feed{transition:opacity .2s,filter .2s}}
 /* Кто над кем: лента, край снизу, поле; отправляемое сообщение взлетает из поля поверх него; край сверху и шапка — над всеми. */
 #amt .room>:is(footer,.batch,.tsBottom){position:relative;z-index:2}
 #amt .room>.feed:has(>.textArriving){z-index:3}
@@ -316,14 +315,6 @@
 
 /* Подсказку о допустимых знаках в имени показывает сама ошибка. */
 #amt .accountHelp:empty{display:none}
-/* Записывает приложение: его полоса, круг и корзина стоят на месте наших кнопок. */
-/* Трижды #amt — старше правила о нажатой кнопке: палец всё ещё лежит на микрофоне, а его место под кругом пусто. */
-#amt#amt#amt .compose.taken>:is(.plus,.write,.mic){opacity:0;pointer-events:none}
-/* Корзина удалённой записи — цвета скрепки: белая на светлом чате не видна. */
-#amt .room[data-wallpaper$="-day"] .recBin{--ink:var(--tInk)}
-/* Кнопка записи под пальцем набухает, как стекло у телеграма, и светлеет; ход — в kind.js. */
-#amt#amt#amt .room:not([data-wallpaper$="-day"]) .recKey.recArming{--pane:#ffffff66}
-#amt#amt .recKey.recArming>svg{transform:none}
 /* Голосовое в пути: крестик и кольцо загрузки прямо на кнопке. */
 #amt .audioRow span.play{display:grid;place-items:center}      /* не ушло: слушать нечего, а знак стоит на своём месте */
 #amt .audioRow .play .tmRing{width:44px;height:44px;position:absolute;inset:0;fill:none;stroke:currentColor;stroke-width:1.76;stroke-linecap:round}
@@ -333,8 +324,6 @@
 }
 @keyframes tmRing{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
 /* Кнопка летит из круга записи поверх всего, своя в пузыре ждёт её. */
-#amt .keyFlight{position:absolute;z-index:5;display:grid;place-items:center;border-radius:50%;pointer-events:none}
-#amt .keyFlight svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.76;stroke-linecap:round}
 #amt .keyArriving .play{visibility:hidden}
 /* Кружок — как в телеграме, 240 точек. В пути на нём последний кадр камеры и крестик в кольце. */
 #amt .tmStop{position:absolute;inset:0;margin:auto;width:48px;height:48px;border-radius:50%;background:#00000080;color:#fff;z-index:2}

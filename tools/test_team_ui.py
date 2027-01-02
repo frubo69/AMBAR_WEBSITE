@@ -75,6 +75,7 @@ import test_calls_ui as Т                                            # noqa: E4
 # Правка пакета, которой нет, — и вот что тогда выходит. Здесь то, что в node не исполнить (живёт внутри
 # экрана чатов); остальные правки часть Д проверяет делом.
 НУЖНО = {
+    "плашка раскрылась — курсор встаёт за полем и без движения": "    if(anim)anim.finished.then(seatCaret,()=>{})\n    else requestAnimationFrame(seatCaret)\n",
     "удалил другой — снимок сделан и показан один раз, когда лента уже новая": "    paint(false,false,confirmed);renderRef();syncUI()\n    if(remote)dissolve.play(remote)\n",
     "цифра на «Чатах» — та же, что на кнопке: с приглашениями": "hub.update(unread+db.invites.length)",
     "файл — до десяти мегабайт, как пропускает сервер; фото уменьшаем сами, ему можно быть тяжелее":
@@ -98,7 +99,7 @@ import test_calls_ui as Т                                            # noqa: E4
     "ссылку в «Ссылках» профиля открывает телеграм":
         "if(ctrl.tagName==='A'&&allowExternal){e.preventDefault();pause();openOut(ctrl.href);return}",
     "сообщение копируется и там, где буфер телеграма закрыт": "     try{await copyOut(m.text||messageTranscript(m.file));announce('Текст скопирован')}catch{",
-    "запись после обрезки — до десяти мегабайт": "file.size>10*1024*1024)throw Error('size')",
+    "запись, собранная после обрезки, — тоже до десяти мегабайт": "   const isBig=file?.size>10*1024*1024\n   if(!file||isBig){",
     "обрезанный кружок — тем же потоком, что и записанный": "{audioBitsPerSecond:64000,videoBitsPerSecond:900000}",
     "«Разрешить микрофон» — своя строка с кнопкой": " micRow.innerHTML=btn('micAccess','Разрешить микрофон',",
     "«Разрешить микрофон» стоит на «Звонках» над журналом": "$('.hubRows',pane).append(micRow,callRows)}",
@@ -868,101 +869,112 @@ const esc = s => String(s).replace(/[<>"'&]/g, k => ({'<': '&lt;', '>': '&gt;', 
     'не вышло': await проба('закрыт', false), 'нечего': await проба('есть', false, '')};
 });
 
-// ── запись: одна кнопка ──────────────────────────────────────────────────
+// ── кружок снимают в браузере: «Другая камера» и вспышка ──
+часть('кнопки камеры', async () => { const r = {};
+  const стол = ({камер = 2, телефон = true}) => { const m = мир(), c = m.ctx, ходы = []; c.ходы = ходы; const круг = () => { const e = узел('круг'); e.querySelector('.penHaze').getContext = () => ({drawImage(){}, fillRect(){}}); return e; };
+    c.matchMedia = q => ({matches: q.includes('coarse') && телефон, addEventListener(){}}); c.navigator.mediaDevices = {enumerateDevices: async () => [...Array(камер).fill({kind: 'videoinput'}), {kind: 'audioinput'}]}; c.getComputedStyle = () => ({paddingTop: '0px'}); c.document.createElement = tag => tag === 'div' ? {firstElementChild: круг()} : {getContext: () => ({drawImage(){}})};
+    const {penDisc, penKey} = взять(m, D.запись + ";penGo=(el,что,к)=>{if(el.кнопка&&что==='opacity')ходы.push(el.кнопка+' '+к)};", ['penDisc', 'penKey']);
+    const снять = сзади => { const кнопка = имя => Object.assign(узел(имя), {кнопка: имя}), [a, b] = [кнопка('камера'), кнопка('вспышка')], eye = {film: {}, canvas: {}, isFront: true, hasLight: true, light(){}, async flip(){ eye.isFront = !eye.isFront; eye.hasLight = eye.isFront || !!сзади; }};
+      const disc = penDisc(Object.assign(узел('чат'), {append(){}}), {eye, feel(){}, onPlay(){}, flip: penKey(a), light: penKey(b)}); return {disc, повернуть: () => a.onclick(), ход: () => ходы.splice(0)}; };
+    return снять; };
+  for(const [имя, как] of [['телефон', {}], ['компьютер', {камер: 1, телефон: false}], ['телефон с одной камерой', {камер: 1}]]){ const снять = стол(как), шаги = []; for(let i = 0; i < 2; i++){ const s = снять(); s.disc.appear(); шаги.push(s.ход()); await s.disc.see(); шаги.push(s.ход()); } r[имя] = шаги; }
+  { const s = стол({})(false); s.disc.appear(); await s.disc.see(); s.ход(); await s.повернуть(); const сзади = s.ход(); await s.повернуть(); r['сзади без фонарика'] = [сзади, s.ход()]; }
+  out['кнопки камеры'] = r; });
+
+// ── запись в браузере: одна кнопка (team_ui/pen.js) ──────────────────────
+// Круг, волну, замок и полосу проверки смотрят снимками. Здесь вместо них доска: помнит, что ей сказали, и отдаёт, что выбрал палец.
+const ПОДМЕНА = `;penStage=доска;penEye=()=>({canvas:{},open:async поток=>поток,close(){}});penPictures=async()=>{};
+  penSound=файл=>голос('звук '+файл.name);penReel=куски=>голос('ролик '+куски.length);`;
 function запись(нач = {}){
-  const m = мир(), LOG = m.LOG, button = узел('кнопка'), host = узел('строка');
-  button.html = '<svg/>'; button.setAttribute('aria-label', 'Записать голосовое'); host.parentElement = узел('поле');
-  const дорожка = вид => ({kind: вид, label: '', стоп: 0, stop(){ this.стоп++; }, getSettings: () => ({facingMode: 'user'})});
-  const потоки = [], писари = [];
+  const m = мир(), LOG = m.LOG, c = m.ctx, button = узел('кнопка'), compose = узел('поле'), host = узел('строка'), сцены = [], голоса = [], собрано = [];
+  button.setAttribute('aria-label', 'Записать голосовое'); host.parentElement = compose;
+  c.requestAnimationFrame = f => c.setTimeout(() => f(c.performance.now()), 16); c.cancelAnimationFrame = id => c.clearTimeout(id);
+  const дорожка = вид => ({kind: вид, стоп: 0, stop(){ this.стоп++; }}), потоки = [], писари = [];
   let пустить = null;
   if(!нач.безУстройств){
-    m.ctx.navigator.mediaDevices = {
-      getUserMedia(c){ LOG.push(['доступ', c]);
-        const д = [дорожка('audio'), ...(c.video ? [дорожка('video')] : [])];
-        const поток = {д, getTracks: () => д, getAudioTracks: () => д.filter(t => t.kind === 'audio'), getVideoTracks: () => д.filter(t => t.kind === 'video')};
-        потоки.push(поток);
-        if(нач.отказ) return Promise.reject(Object.assign(Error('x'), {name: 'NotAllowedError'}));
-        return нач.долго ? new Promise(r => { пустить = () => r(поток); }) : Promise.resolve(поток); },
-      enumerateDevices: async () => []};
-    m.ctx.MediaRecorder = class { constructor(input, settings){ this.settings = settings; this.mimeType = settings.mimeType || ''; this.state = 'inactive'; писари.push(this); }
+    c.navigator.mediaDevices = {getUserMedia(x){ LOG.push(['доступ', x]);
+      if(нач.отказ) return Promise.reject(Object.assign(Error('x'), {name: 'NotAllowedError'}));
+      const д = [дорожка('audio'), ...(x.video ? [дорожка('video')] : [])], поток = {д, getTracks: () => д};
+      потоки.push(поток); return нач.долго ? new Promise(r => { пустить = () => r(поток); }) : Promise.resolve(поток); }};
+    c.MediaRecorder = class { constructor(input, settings){ this.settings = settings; this.mimeType = settings.mimeType || ''; this.state = 'inactive'; писари.push(this); }
       static isTypeSupported(x){ return x === 'audio/webm;codecs=opus' || x === 'video/webm;codecs=vp8,opus'; }
       start(){ this.state = 'recording'; }
-      stop(){ this.state = 'inactive'; queueMicrotask(() => { if(this.ondataavailable) this.ondataavailable({data: new Blob(['x'.repeat(нач.вес || 4000)])}); if(this.onstop) this.onstop(); }); } };
+      stop(){ this.state = 'inactive'; if(!нач.молчит) queueMicrotask(() => { this.ondataavailable({data: new Blob(['x'.repeat(4000)], {type: this.mimeType})}); this.onstop(); }); } };
   }
-  // Микрофон даёт ровный звук заданной силы: что из него выйдет на кнопке, решает код записи.
-  if(нач.сила) m.ctx.AudioContext = class { constructor(){ this.state = 'running'; }
-    createAnalyser(){ return {fftSize: 0, getFloatTimeDomainData(w){ w.fill(нач.сила.v); }, getByteTimeDomainData(b){ b.fill(128 + Math.round(нач.сила.v * 128)); }}; }
-    createMediaStreamSource(){ return {connect(){}}; } resume(){ return Promise.resolve(); } close(){ this.state = 'closed'; return Promise.resolve(); } };
-  const {wireRecorder} = взять(m, D.запись, ['wireRecorder']);
+  if(нач.доступ) c.navigator.permissions = {query: async ({name}) => ({state: нач.доступ[name] || 'granted'})};
+  // Микрофон даёт ровный звук заданной силы: что из него выйдет на экране, решает код записи.
+  const сила = нач.сила || {v: .1};
+  c.AudioContext = class { createAnalyser(){ return {fftSize: 0, getFloatTimeDomainData(w){ w.fill(сила.v); }}; } createMediaStreamSource(){ return {connect(){}}; } resume(){ return Promise.resolve(); } close(){ return Promise.resolve(); } };
+  c.exportRecording = async (куски, {video} = {}) => { собрано.push(куски.map(x => [круг2(x.start), круг2(x.end)])); return new File(['wav'], video ? 'round.webm' : 'voice.wav', {type: video ? 'video/webm' : 'audio/wav'}); };
+  c.голос = имя => { const г = {имя, time: 0, isPlaying: false, isOver: false, play(){ г.isPlaying = true; }, pause(){ г.isPlaying = false; }, close(){ г.закрыт = true; г.isPlaying = false; }}; голоса.push(г); return г; };
+  c.доска = ({take, on}) => { const был = [], пиши = x => был.push(x), s = {take, on, был, время: 0, уровни: [], spot: null, cut: {isWhole: true, part: [0, 0], show: (сек, идёт) => { s.полоса = [круг2(сек), идёт]; }}, disc: {films: {}, see(){ пиши('камера видна'); }, show(){ пиши('ролик'); }, hush(x){ пиши('тихо ' + x); }},
+      appear(){ пиши('появилась'); }, tick(t, сек, уровень){ s.время = сек; s.уровни.push(круг2(уровень)); }, follow(slip){ s.увёл = slip.left; }, lock(){ пиши('замок'); }, still(){ пиши('пауза'); s.cut.part = [0, take.seconds]; }, resume(){ пиши('дальше'); }, origin: () => 'круг', leave(как){ пиши('ушла: ' + как); return false; }}; сцены.push(s); return s; };
+  const {wireRecorder} = взять(m, D.запись + ПОДМЕНА, ['wireRecorder']);
   const ушло = [], ошибки = [], отклик = [], режимы = [];
-  const rec = wireRecorder({button, host, onReady: (file, сек, круг) => ушло.push([file.name, file.type, сек, круг === true]),
-    onError: t => ошибки.push(t), haptic: (...a) => отклик.push(a.join(':')), icon: n => '<svg ' + n + '/>', onMode: м => режимы.push(м)});
-  const палец = (t, влево = 0, вверх = 0) => button.шлю(t, {isPrimary: true, button: 0, pointerId: 7, clientX: 100 - влево, clientY: 100 - вверх, detail: 1});
-  return {m, button, host, rec, ушло, ошибки, отклик, режимы, писари, палец, пустить: () => пустить && пустить(),
-    вид: () => [button.dataset.mode, button.dataset.rec || '', button.getAttribute('aria-label')],
-    выключено: () => потоки.map(p => p.д.map(t => t.стоп > 0)),
-    доступы: () => LOG.filter(x => x[0] === 'доступ').map(x => x[1]), пределы: () => LOG.filter(x => x[0] === 'таймер' && x[1] >= 30000).map(x => x[1]),
+  const rec = wireRecorder({button, host, onReady: (файл, сек, круг, откуда, волна) => { const i = {сек, круг, откуда, волна, пришло: файл ? 'сразу' : 'ждём', ready(f){ i.пришло = f && [f.name, f.type]; }}; ушло.push(i); return i; },
+    onError: t => ошибки.push(t), haptic: (...a) => отклик.push(a.join(':')), onMode: м => режимы.push(м)});
+  const палец = (t, влево = 0, вверх = 0, ещё = {}) => button.шлю(t, {isPrimary: true, button: 0, pointerId: 7, clientX: 100 - влево, clientY: 100 - вверх, detail: 1, target: button, ...ещё});
+  const s = {m, button, compose, rec, ушло, ошибки, отклик, режимы, писари, палец, сцены, голоса, собрано, пустить: () => пустить && пустить(), сцена: () => сцены.at(-1), письма: () => ушло.map(x => [x.сек, x.круг, x.пришло]),
+    вид: () => [button.dataset.mode, button.getAttribute('aria-label')], спрятано: () => compose.classList.contains('taken'), выключено: () => потоки.map(p => p.д.map(t => t.стоп > 0)), доступы: () => LOG.filter(x => x[0] === 'доступ').map(x => x[1]),
+    async миги(){ for(let i = 0; i < 12; i++) await миг(); },
     // касание: нажали, отпустили, следом пришёл click; удержание: нажали и держим
     async касание(){ палец('pointerdown'); await m.идти(90); палец('pointerup'); button.шлю('click', {detail: 1}); await миг(); },
-    async удержать(ms = 300){ палец('pointerdown'); await m.идти(ms); },
-    async отпустить(влево = 0, вверх = 0){ палец('pointerup', влево, вверх); button.шлю('click', {detail: 1}); await миг(); await миг(); }};
+    async удержать(ms = 300){ палец('pointerdown'); await s.миги(); await m.идти(ms); await s.миги(); },
+    async вести(влево, вверх, шагов = 8){ for(let i = 1; i <= шагов; i++){ await m.идти(30); палец('pointermove', влево * i / шагов, вверх * i / шагов); } await миг(); },
+    async отпустить(влево = 0, вверх = 0){ палец('pointerup', влево, вверх); button.шлю('click', {detail: 1}); await s.миги(); },
+    async запереть(){ await s.вести(0, 120); await s.отпустить(0, 120); }};
+  return s;
 }
+const круг2 = x => Math.round(x * 100) / 100;
 const бил = {};                                                            // что почувствовал палец: сценарий → удары
 часть('касание', async () => { const s = запись(), шаг = [s.вид()];
-  await s.касание(); шаг.push(s.вид()); await s.касание(); шаг.push(s.вид()); бил['касание'] = s.отклик;
-  out['касание'] = [шаг, s.доступы().length, s.ушло.length]; });
-часть('голосовое', async () => { const s = запись(); await s.удержать(); await s.m.идти(2000);
-  const идёт = [s.вид()[1], s.писари.map(p => p.state)];
-  await s.отпустить(); бил['удержал и отпустил'] = s.отклик;
-  out['голосовое'] = {доступ: s.доступы(), поток: s.писари.map(p => p.settings), идёт, ушло: s.ушло, ошибки: s.ошибки, выключено: s.выключено(),
-    после: s.вид(), предел: s.пределы()}; });
+  await s.касание(); шаг.push(s.вид()); await s.касание(); шаг.push(s.вид()); await s.m.идти(400); await s.касание(); шаг.push(s.вид()); бил['касание'] = s.отклик.slice(); await s.m.идти(400);
+  s.палец('pointerdown'); await s.m.идти(90); await s.отпустить(30, 0); const мимо = s.вид()[0]; s.button.шлю('click', {detail: 0}); out['касание'] = [шаг, s.доступы().length, s.ушло.length, мимо, s.вид()[0]]; });
+часть('голосовое', async () => { const s = запись(); await s.удержать(); const идёт = [s.писари.map(p => p.state), s.спрятано(), s.rec.active(), s.режимы.slice()]; await s.m.идти(2000);
+  s.палец('pointerup'); const сразу = [...s.письма(), s.спрятано(), s.rec.active()]; await s.миги(); бил['удержал и отпустил'] = s.отклик;
+  out['голосовое'] = {доступ: s.доступы(), поток: s.писари.map(p => p.settings), идёт, сразу, ушло: s.письма(), волна: [s.ушло[0].волна.length, Math.max(...s.ушло[0].волна)], ошибки: s.ошибки, выключено: s.выключено(), сцена: s.сцена().был, собирали: s.собрано.length}; });
 часть('кружок', async () => { const s = запись(); await s.касание(); await s.удержать(); await s.m.идти(2000); await s.отпустить();
-  out['кружок'] = {доступ: s.доступы(), поток: s.писари.map(p => p.settings), ушло: s.ушло, ошибки: s.ошибки, выключено: s.выключено(), предел: s.пределы()}; });
-часть('кружок велик', async () => { const s = запись({вес: 11 * 1024 * 1024}); await s.касание(); await s.удержать(); await s.m.идти(2000); await s.отпустить();
-  out['кружок велик'] = [s.ушло, s.ошибки, s.выключено()]; });
-часть('уровень', async () => { const сила = {v: 0.003}, s = запись({сила}); await s.удержать(); await s.m.идти(400);
-  const шаг = [s.button.style.props['--level']];
-  for(const v of [0.3, 0.15, 0.003]){ сила.v = v; await s.m.идти(65); шаг.push(s.button.style.props['--level']); }
-  await s.отпустить();
-  out['уровень'] = [шаг, s.ушло.length, s.ошибки]; });
-часть('коротко', async () => { const s = запись(); await s.удержать(); await s.m.идти(200); await s.отпустить();
-  out['коротко'] = [s.ушло, s.ошибки, s.вид()[1], s.выключено()]; });
-часть('влево', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); s.палец('pointermove', 80, 0); await миг();
-  const сразу = [s.вид()[1], s.выключено()];
-  await s.отпустить(80, 0); бил['отмена влево'] = s.отклик;
-  out['влево'] = [сразу, s.ушло, s.ошибки]; });
-часть('замок', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); s.палец('pointermove', 0, 60); await миг();
-  const замок = [s.host.classList.contains('recLocked'), s.button.getAttribute('aria-label')];
-  await s.отпустить(0, 60); await s.m.идти(3000);
-  const держит = [s.писари.map(p => p.state), s.ушло.length];
-  s.палец('pointerdown'); await s.отпустить(); бил['замок и отправка'] = s.отклик;
-  out['замок'] = [замок, держит, s.ушло, s.выключено()]; });
-часть('до разрешения', async () => { const s = запись({долго: true}); await s.удержать(); const спросили = s.доступы().length;
-  await s.отпустить(); s.пустить(); await миг(); await миг(); бил['отпустил до разрешения'] = s.отклик;
-  out['до разрешения'] = [спросили, s.выключено(), s.писари.length, s.ушло, s.ошибки, s.вид()[1]]; });
-// Замок → пауза → снова → проверка → отправка из правки; пауза времени не пишет.
-часть('пауза и правка', async () => { const s = запись(), $ = q => s.host.querySelector(q), всё = s.host.querySelector;
-  s.host.querySelector = q => q === 'canvas' ? null : всё(q);              // ленты кадров у голосового нет
-  s.m.ctx.Audio = class { constructor(){ this.paused = true; this.src = ''; this.readyState = 0; } play(){ this.paused = false; return Promise.resolve(); } pause(){ this.paused = true; } removeAttribute(){} load(){} };
-  s.m.ctx.URL = {createObjectURL: () => 'blob:x', revokeObjectURL(){}};
-  await s.удержать(); await s.m.идти(1000); s.палец('pointermove', 0, 60); await s.отпустить(0, 60);
-  const п = s.писари[0]; п.pause = () => { п.state = 'paused'; }; п.resume = () => { п.state = 'recording'; };
-  const шаг = []; $('.recPause').onclick(); шаг.push([п.state, s.режимы.at(-1)]); await s.m.идти(5000);
-  $('.recPause').onclick(); шаг.push([п.state, s.режимы.at(-1)]); await s.m.идти(500);
-  $('.recReview').onclick(); await миг(); await миг(); шаг.push([п.state, s.режимы.at(-1), s.ушло.length, s.выключено()]);
-  s.button.шлю('click', {detail: 0}); await миг(); await миг();
-  бил['замок, пауза, снова, проверка, отправка'] = s.отклик;
-  out['пауза и правка'] = [шаг, s.ушло, s.ошибки, s.режимы.at(-1)]; });
-часть('отказ', async () => { const s = запись({отказ: true}); await s.удержать(); await миг(); await миг();
-  out['отказ'] = [s.ошибки, s.вид()[1]]; });
-часть('нет устройств', async () => { const s = запись({безУстройств: true}); await s.удержать(); await миг(); const голос = s.ошибки.slice();
-  await s.отпустить(); await s.касание(); await s.удержать(); await миг();
-  out['нет устройств'] = [голос, s.ошибки.slice(голос.length)]; });
-часть('выключена', async () => { const s = запись(); s.button.disabled = true;
-  s.палец('pointerdown'); await s.m.идти(400); await s.отпустить();
-  out['выключена'] = [s.вид()[0], s.доступы().length, s.button.захватов, s.rec.active()]; });
-часть('брошена', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); const шла = s.rec.active(); s.rec.cancel(); await миг();
-  out['брошена'] = [шла, s.rec.active(), s.ушло, s.выключено(), s.вид()[1]]; });
+  out['кружок'] = {доступ: s.доступы(), поток: s.писари.map(p => p.settings), ушло: s.письма(), волна: s.ушло[0].волна ?? null, ошибки: s.ошибки, выключено: s.выключено(), сцена: s.сцена().был}; });
+часть('предел', async () => { const o = {}; for(const кружок of [false, true]){ const s = запись(); if(кружок) await s.касание(); await s.удержать(); await s.запереть(); await s.m.идти(кружок ? 61000 : 122000); await s.миги(); o[кружок ? 'кружок' : 'голосовое'] = [круг2(s.сцена().take.seconds), s.сцена().был.slice(-2), s.режимы.at(-1), s.ушло.length, s.выключено().flat().every(Boolean)]; } out['предел'] = o; });
+часть('уровень', async () => { const сила = {v: .003}, s = запись({сила}); await s.удержать(); await s.m.идти(400); const шаг = [s.сцена().уровни.at(-1)];
+  for(const v of [.3, .15, .003]){ сила.v = v; await s.m.идти(48); шаг.push(s.сцена().уровни.at(-1)); } await s.отпустить(); out['уровень'] = шаг; });
+часть('коротко', async () => { const o = {}; for(const [имя, кружок, ms] of [['голосовое', false, 500], ['кружок', true, 1000], ['голосовое подлиннее', false, 800]]){ const s = запись(); if(кружок) await s.касание(); await s.удержать(ms); await s.отпустить(); o[имя] = [s.письма(), s.ошибки, s.выключено().flat().every(Boolean), s.спрятано(), s.сцена().был.at(-1)]; бил['коротко: ' + имя] = s.отклик.slice(кружок); } out['коротко'] = o; });
+часть('влево', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); await s.вести(140, 0); const ведёт = [s.rec.active(), круг2(s.сцена().увёл)]; await s.вести(155, 0, 1); const сразу = [s.rec.active(), s.выключено(), s.спрятано()]; await s.отпустить(155, 0); бил['отмена влево'] = s.отклик;
+  out['влево'] = [ведёт, сразу, s.ушло.length, s.ошибки, s.сцена().был.at(-1)]; });
+// Отпустили на полпути: решает сторона, в которую увели дальше, а короткий бросок стоит длинного пути.
+часть('куда отпустили', async () => { const o = {}; for(const [имя, влево, вверх, ждём = 0] of [['чуть влево', 60, 0, 300], ['далеко влево', 120, 0, 300], ['бросил влево', 60, 0], ['чуть вверх', 0, 40, 300], ['высоко', 0, 80, 300], ['бросил вверх', 0, 40], ['наискось, выше', 70, 80, 300]]){ const s = запись(); await s.удержать(); await s.m.идти(1000); await s.вести(влево, вверх, ждём ? 8 : 2); await s.m.идти(ждём); await s.отпустить(влево, вверх); o[имя] = s.сцена().был.at(-1); } out['куда отпустили'] = o; });
+часть('замок', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); await s.вести(0, 112); const заперто = s.сцена().был.at(-1); await s.отпустить(0, 112); await s.m.идти(3000);
+  const держит = [s.писари.map(p => p.state), s.ушло.length, s.rec.active()]; s.сцена().on.send(); await s.миги(); бил['замок и отправка'] = s.отклик; out['замок'] = [заперто, держит, s.письма(), s.выключено()]; });
+часть('до разрешения', async () => { const s = запись({долго: true}); await s.удержать(); const спросили = s.доступы().length; await s.отпустить(); s.пустить(); await s.миги(); бил['отпустил до разрешения'] = s.отклик;
+  out['до разрешения'] = [спросили, s.выключено(), s.писари.length, s.ушло.length, s.ошибки, s.rec.active()]; });
+// Замок → пауза → дальше → пауза → обрезали → отправили: пауза времени не пишет, вырезанное не уходит.
+часть('пауза и правка', async () => { const s = запись(); await s.удержать(); await s.m.идти(740); await s.запереть(); const к = s.сцена(), шаг = [], д = () => [круг2(к.take.seconds), s.режимы.at(-1), s.писари.map(p => p.state).at(-1), s.выключено().map(x => x[0])];
+  к.on.pause(); await s.миги(); шаг.push(д()); await s.m.идти(5000); шаг.push(д()); const звук = s.голоса.at(-1) || {}; к.on.play(); await s.m.идти(40); const слышно = [звук.имя, звук.isPlaying, к.полоса]; звук.time = круг2(к.take.seconds); await s.m.идти(40); слышно.push(звук.isPlaying, звук.time);
+  к.on.more(); await s.миги(); шаг.push([...д(), звук.закрыт]); await s.m.идти(1000); к.on.pause(); await s.миги(); шаг.push(д()); к.cut.isWhole = false; к.cut.part = [.5, 1.5]; s.собрано.length = 0; к.on.send(); await s.миги();
+  бил['замок, пауза, слушать, дальше, пауза, отправка'] = s.отклик; out['пауза и правка'] = [шаг, слышно, s.письма(), s.собрано, s.режимы.at(-1), к.был]; });
+часть('удалил', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); await s.запереть(); s.сцена().on.pause(); await s.миги(); s.сцена().on.bin(); await s.миги(); бил['удалил записанное'] = s.отклик.slice(-1); out['удалил'] = [s.ушло.length, s.rec.active(), s.спрятано(), s.сцена().был.at(-1), s.режимы.at(-1)]; });
+часть('доступ', async () => { const o = {}; { const s = запись({отказ: true}); await s.удержать(); o['не дали'] = [s.ошибки, s.rec.active(), s.спрятано(), s.сцена().был.at(-1)]; бил['в доступе отказали'] = s.отклик; }
+  { const s = запись({доступ: {microphone: 'denied'}}); await s.удержать(); o['запрещён давно'] = [s.ошибки, s.доступы().length, s.сцены.length]; }
+  { const s = запись({доступ: {microphone: 'prompt'}}); await s.удержать(); const спросил = [s.доступы().length, s.сцены.length, s.выключено()]; await s.отпустить(); await s.m.идти(500); await s.удержать(); o['спросят впервые'] = [спросил, s.ошибки, s.сцены.length, s.rec.active()]; }
+  { const s = запись({доступ: {microphone: 'granted', camera: 'denied'}}); await s.удержать(); const пишет = s.rec.active(); await s.отпустить(); await s.m.идти(500); await s.касание(); await s.удержать(); o['камеру запретили'] = [пишет, s.ошибки]; } out['доступ'] = o; });
+часть('нет устройств', async () => { const s = запись({безУстройств: true}); await s.удержать(); const голос = s.ошибки.slice(); await s.отпустить(); await s.m.идти(500); await s.касание(); await s.удержать(); out['нет устройств'] = [голос, s.ошибки.slice(голос.length)]; });
+часть('выключена', async () => { const s = запись(); s.button.disabled = true; s.палец('pointerdown'); await s.m.идти(400); await s.отпустить(); out['выключена'] = [s.вид()[0], s.доступы().length, s.button.захватов, s.rec.active()]; });
+// Чат закрыли — записи нет; позвонили или ушли со страницы — записанное ждёт на паузе; палец отняла система — запись заперлась.
+часть('прервали', async () => { const o = {}; { const s = запись(); await s.удержать(); await s.m.идти(1000); s.rec.cancel(); await s.миги(); o['чат закрыли'] = [s.rec.active(), s.ушло.length, s.выключено(), s.сцена().был.at(-1)]; }
+  { const s = запись(); await s.удержать(); await s.m.идти(1000); s.rec.rest(); await s.миги(); o['позвонили'] = [s.rec.active(), s.режимы.at(-1), s.выключено(), круг2(s.сцена().take.seconds) > 1]; }
+  { const s = запись(); await s.удержать(); await s.m.идти(1000); s.палец('pointercancel'); await s.m.идти(1000); o['палец отняли'] = [s.rec.active(), s.сцена().был.at(-1), s.писари[0].state]; }
+  { const s = запись({долго: true}); await s.удержать(); s.палец('pointercancel'); s.пустить(); await s.миги(); o['отняли, пока спрашивал доступ'] = [s.rec.active(), s.выключено()]; }
+  { const s = запись({молчит: true}); await s.удержать(); await s.m.идти(1000); await s.отпустить(); const ждём = s.письма(); await s.m.идти(4100); await s.миги(); o['браузер записи не отдал'] = [ждём, s.письма(), s.выключено()]; }
+  { const s = запись(); s.палец('pointerdown', 0, 0, {pointerId: 1}); await s.m.идти(100); s.палец('pointerdown', 0, 0, {pointerId: 2}); await s.m.идти(200); s.палец('pointerup', 0, 0, {pointerId: 2}); await s.миги(); o['второй палец'] = [s.rec.active(), s.сцены.length, s.ушло.length]; } out['прервали'] = o; });
+// С клавиатуры: пробел держат — запись, стрелка вверх — замок.
+часть('клавишей', async () => { const s = запись(), ключ = (t, key, ещё) => s.button.шлю(t, {key, ...ещё}); ключ('keydown', ' '); await s.m.идти(300); ключ('keydown', ' ', {repeat: true}); const пишет = s.сцены.length; ключ('keydown', 'ArrowUp'); ключ('keyup', ' '); await s.m.идти(1000); const заперто = [s.rec.active(), s.сцена().был.at(-1)]; s.сцена().on.send(); await s.миги(); out['клавишей'] = [пишет, заперто, s.ушло.length]; });
+// Запись из кусков: что выбрано, насколько громко и какой файл уйдёт.
+часть('куски', async () => { const s = запись(), {penTake} = взять(s.m, '', ['penTake']), сила = {v: 0}; s.m.ctx.AudioContext.prototype.createAnalyser = () => ({fftSize: 0, getFloatTimeDomainData(w){ w.fill(сила.v); }});
+  const t = penTake(false), писать = async (сек, v) => { сила.v = v; await t.open(); for(let i = 0; i < сек * 50; i++){ await s.m.идти(20); t.hear(); } await t.close(); await s.миги(); }; await писать(1, .1); await писать(1, .4); const выбор = (a, b) => t.select([a, b]).map(x => [круг2(x.start), круг2(x.end)]);
+  const o = {всего: круг2(t.seconds), серединка: выбор(.5, 1.5), первый: выбор(0, 1), ничего: выбор(3, 4), волна: t.peaks(4, [0, 2]).map(круг2), 'волна первого': t.peaks(2, [0, 1]).map(круг2)};
+  const рисунок = async (...части) => { const t = penTake(false); await t.open(); for(const v of части)for(let i = 0; i < 25; i++){ сила.v = i < 24 ? v : 0; await s.m.идти(20); t.hear(); } await t.close(); await s.миги(); return t.bars(части.length).map(круг2); };
+  o.рисунки = {ровно: await рисунок(.2, .2, .2, .2), тихо: await рисунок(.0045, .0045, .0045, .0045), хлопок: await рисунок(.05, .05, .9, .05), тишина: await рисунок(0, 0, 0, 0)};
+  const сохранить = async что => { try{ await t.save(что); return ''; }catch(e){ return e.message; } }; s.собрано.length = 0; await сохранить([0, t.seconds]); await сохранить([0, 1]); o.собирали = s.собрано.slice(); t.cut([.25, .75]); o.обрезали = [круг2(t.seconds), выбор(0, 1)]; o.пусто = await сохранить([5, 6]); out['куски'] = o; });
 
 // ── запись после обрезки: настоящая сборка WAV, декодер подставной ───────
 часть('обрезка', async () => {
@@ -984,7 +996,7 @@ const бил = {};                                                            //
 
 // ── плеер ────────────────────────────────────────────────────────────────
 function плеер(нач = {}){
-  const m = мир(), звуки = [], сказано = [], переходы = [], кончено = [], начато = [], спросили = [], бары = [];
+  const m = мир(), звуки = [], сказано = [], переходы = [], кончено = [], начато = [], спросили = [], бары = [], кружку = [];
   class Audio { constructor(src){ this.src = src || ''; this.paused = true; this.ended = false; this.playbackRate = 1; this.defaultPlaybackRate = 1;
       this.readyState = 4; this.currentTime = 0; this.duration = NaN; this.seeking = false; this.L = {}; this.игр = 0; this.пауз = 0; звуки.push(this); }
     play(){ this.игр++; this.paused = false; this.шлю('play'); return Promise.resolve(); }
@@ -1006,7 +1018,7 @@ function плеер(нач = {}){
     get: id => ({name: {u1: 'Артём', u2: 'Олеся'}[id] || '?'}), groupName: room => room === 'g' ? 'Смена B3' : '',
     duration: s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'),
     openRoom: () => null, canPlay: () => true, haptic: (...a) => отклик.push(a.join(':')), announce: t => сказано.push(t), jump: (room, id) => переходы.push([room, id]), finished: x => кончено.push(x.id),
-    began: x => начато.push(x.id), next: x => { спросили.push(x.id); return !!нач.дальше && нач.дальше(x.id, p); }, queue: () => нач.дорожки || []});
+    began: x => начато.push(x.id), next: x => { спросили.push(x.id); return !!нач.дальше && нач.дальше(x.id, p); }, wake: () => кружку.push(звуки.length), queue: () => нач.дорожки || []});
   const bar = бары[0], $ = s => bar.querySelector(s);
   // Меню скорости — из разметки плеера: закрыто, в нём ползунок и список.
   const список = [...bar.html.matchAll(/<button type="button" value="([^"]+)">([^<]*)<\/button>/g)].map(x => [x[1], x[2]]);
@@ -1016,7 +1028,7 @@ function плеер(нач = {}){
   const ползунок = (bar.html.match(/<input type="range" min="(\d+)" max="(\d+)" value="(\d+)" aria-label="Скорость воспроизведения">/) || []).slice(1).map(Number);
   const сообщение = (id, author = 'u1', file = {}) => ({id, author, file: {id: 'f' + id, voice: true, mime: 'audio/mp4', duration: 7, name: 'voice.m4a', ...file}});
   const КРУЖОК = {voice: false, round: true, mime: 'video/mp4', name: 'round.mp4'}, ПЕСНЯ = {voice: false, mime: 'audio/mpeg', name: 'Песня.mp3'};
-  return {m, p, bar, $, уходит, отклик, звуки, сказано, переходы, кончено, начато, спросили, список, ползунок, кнопки, сообщение, КРУЖОК, ПЕСНЯ, Audio, дай: v => дай(v),
+  return {m, p, bar, $, уходит, отклик, звуки, сказано, переходы, кончено, начато, спросили, кружку, список, ползунок, кнопки, сообщение, КРУЖОК, ПЕСНЯ, Audio, дай: v => дай(v),
     подпись: () => [$('.pbCaption strong').dataset.name, $('.pbKind').textContent], линии: () => [$('.pbSeek').hidden, $('.pbTrack').hidden],
     скорость: () => $('.pbRate span').textContent};
 }
@@ -1076,7 +1088,7 @@ function плеер(нач = {}){
   await s.p.audio('d', s.сообщение(1)); const з = s.звуки.at(-1), ряд = [];
   for(let i = 0; i < 3; i++){ з.шлю('playing'); з.шлю('playing'); з.ended = true; з.шлю('ended'); з.ended = false; await миг(); await миг(); ряд.push([s.p.current() && s.p.current().id, s.bar.hidden, s.звуки.length]); }
   const м = плеер(); await м.p.audio('d', м.сообщение(4, 'u2', м.ПЕСНЯ)); м.звуки.at(-1).шлю('playing');
-  out['подряд'] = {ряд, спросили: s.спросили, начато: s.начато, музыка: м.начато}; });
+  out['подряд'] = {ряд, спросили: s.спросили, начато: s.начато, музыка: м.начато, кружку: [s.кружку, м.кружку]}; });
 
 // ── раздел: настоящая связка, пакет подставной ───────────────────────────
 часть('раздел', async () => {
@@ -1580,14 +1592,16 @@ const движение = (id, кадры = [], как = {}) => ({id, снято:
 
 // ── страницу свернули, раздел закрыли, открыли другой чат ──
 часть('ушли', async () => { const r = {};
-  const стол = запись => { const m = мир(), L = [], слово = x => () => { L.push(x); }, пусто = () => {}, дела = {};
-    Object.assign(m.ctx, {bind: (где, что, f) => { дела[что] = f; }, poll: слово('спросить'), readLast: слово('прочитано'), flushUndo: слово('удалённое — на сервер'), profile: {pause: слово('профиль встал')}, stopTrack: слово('звук встал'),
-      rec: запись && {active: () => true, cancel: слово('запись брошена'), rest: запись === 'отложить' && слово('запись отложена')}, destroyed: false, endPreview: пусто, unsent: new Map(), forgetRecording: пусто, forgetLetter: пусто, leaveTray: пусто,
+  const стол = (запись, играет) => { const m = мир(), L = [], слово = x => () => { L.push(x); }, пусто = () => {}, дела = {};
+    Object.assign(m.ctx, {type: f => f ? f.voice ? 'voice' : f.mime.split('/')[0] : '', me: 'я', messages: r => r.messages, db: {rooms: [{id: 'a', messages: [{id: 1, file: {id: 'ф'}}]}]},
+      playback: {current: () => играет ? {file: играет, media: {matches: s => s === 'video' && !играет.voice && играет.mime.startsWith('video'), pause: слово('картинка встала')}} : null}, bind: (где, что, f) => { дела[что] = f; }, poll: слово('спросить'), readLast: слово('прочитано'), flushUndo: слово('удалённое — на сервер'), profile: {pause: слово('профиль встал')}, stopTrack: слово('звук встал'),
+      rec: запись && {active: () => true, cancel: слово('запись брошена'), rest: слово('запись отложена')}, destroyed: false, endPreview: пусто, unsent: new Map(), forgetRecording: пусто, forgetLetter: пусто, leaveTray: пусто,
       attachment: null, leaving: null, host: {}, sequence: 0, unsub: null, service: {dispose: слово('связь закрыта')}, reloadTimer: 0, notimer: 0, release: пусто, resetPages: пусто, storage: new Map(), history: new Map(), events: new AbortController(), root: узел('root'),
       pinShown: 1, pinAim: 1, trail: [1], pinQuiet: false, quickKey: пусто, $: () => null});
-    const {teardown, watchPins} = взять(m, D.ушли, ['teardown', 'watchPins']), было = () => L.splice(0);
-    return {закрыть: () => { teardown(); return было(); }, открыть: () => { watchPins({addEventListener(){}}); return было(); }, видна: on => { m.документ.hidden = !on; дела.visibilitychange(); return было(); }}; };
-  { const t = стол(); r['свернули'] = [t.видна(false), t.видна(true), стол('отложить').видна(false), стол('бросить').видна(false)]; }
+    const {teardown, watchPins, можно} = взять(m, D.ушли, ['teardown', 'watchPins', 'можно']), было = () => L.splice(0);
+    return {можно: (file, on) => { m.документ.hidden = !on; return можно.canPlay('a', file && {id: 1, file: {id: 'ф', ...file}}); }, закрыть: () => { teardown(); return было(); }, открыть: () => { watchPins({addEventListener(){}}); return было(); }, видна: on => { m.документ.hidden = !on; дела.visibilitychange(); return было(); }}; };
+  { const t = стол(); r['свернули'] = [t.видна(false), t.видна(true), стол(true).видна(false)]; }
+  { const РОЛИК = {mime: 'video/mp4'}, ЗВУК = {mime: 'audio/mpeg'}, ГОЛОС = {mime: 'video/mp4', voice: true}; r['и в фоне'] = [[РОЛИК, ЗВУК, ГОЛОС].map(f => стол(null, f).видна(false).at(-1)), [РОЛИК, ЗВУК, ГОЛОС].map(f => [стол().можно(f, false), стол().можно(f, true)]), [РОЛИК, ГОЛОС, null].map(f => стол(null, f).можно(null, false))]; }
   { const t = стол(); r['закрыли раздел'] = [t.закрыть(), t.закрыть()]; }
   r['открыли другой чат'] = стол().открыть();
   out['ушли'] = r; });
@@ -1672,13 +1686,13 @@ const движение = (id, кадры = [], как = {}) => ({id, снято:
 часть('кружок в ленте', async () => { const r = {};
   const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], рамка = узел('рамка'), пузырь = узел('.bub'), note = узел('.roundNote'), накрыто = {вкладка: 'chats', раскрыт: false}, ходы = [];
     note.parentElement = рамка; note.offsetWidth = 236; note.closest = s => s === '.told' ? (накрыто.раскрыт ? {} : null) : пузырь; note.querySelector('.roundHush').before = e => { e.parentElement = note; };
-    m.документ.createElement = tag => { const e = узел(tag); e.внутри = []; e.append = (...x) => { e.внутри.push(...x); }; e.lastChild = узел('рисунок'); e.querySelector(':первый').getContext = () => ({drawImage(){}}); e.offsetWidth = 140; e.load = () => {}; e.play = () => { L.push('звучит ' + e.src); e.paused = false; return Promise.resolve(); }; const убрать = e.remove; e.remove = () => { убрать(); e.parentElement = null; }; return e; };
+    m.документ.createElement = tag => { const e = узел(tag); e.внутри = []; e.append = (...x) => { e.внутри.push(...x); }; e.lastChild = узел('рисунок'); e.querySelector(':первый').getContext = () => ({drawImage(){}}); e.offsetWidth = 140; e.load = () => {}; e.removeAttribute = k => { if(k === 'src') e.src = ''; }; e.play = () => { L.push('звучит ' + e.src); if(нач.неДают) return Promise.reject(Error('нет')); e.paused = false; return Promise.resolve(); }; const убрать = e.remove; e.remove = () => { убрать(); e.parentElement = null; }; return e; };
     const film = Object.assign(узел('film'), {duration: 10, currentTime: 0, seeking: false, readyState: 0, play(){ L.push('пошёл с ' + film.currentTime.toFixed(2)); film.paused = false; return Promise.resolve(); }, pause(){ L.push('встал'); film.paused = true; }});
-    Object.assign(c, {root: Object.assign(узел('root'), {getBoundingClientRect: () => ({left: 0, top: 0, right: 440, bottom: 900, width: 440, height: 900})}), id: 'a', destroyed: false, picking: !!нач.выбирают, CALM: '', CLEAR: [], SLIDE: '', HUSH: 'тишина', moodStage: [], still: (x, y) => x + 'px ' + y + 'px', stopper: x => x, devicePixelRatio: 3,
+    Object.assign(c, {root: Object.assign(узел('root'), {getBoundingClientRect: () => ({left: 0, top: 0, right: 440, bottom: 900, width: 440, height: 900})}), id: 'a', destroyed: false, picking: !!нач.выбирают, CALM: '', CLEAR: [], SLIDE: нач.приложение ? {} : null, HUSH: 'тишина', moodStage: [], still: (x, y) => x + 'px ' + y + 'px', stopper: x => x, devicePixelRatio: 3,
       $: (s, el) => s.startsWith('.feed .roundNote') ? (нач.строкиНет ? null : note) : s === ':scope>.orbSkin' ? null : (el || note).querySelector(s), $$: () => [], hub: {page: () => накрыто.вкладка}, profile: {active: () => false}, callProfile: {active: () => false}, folders: {active: () => false}, groupProfile: null, host: {isCallActive: () => !!нач.звонок}, rec: нач.запись ? {active: () => true} : null,
       resettle: (row, как) => { как(); return null; }, motion: (el, frames, ms) => { ходы.push([el, frames, ms]); return null; }, haptic: k => { L.push(k || 'щелчок'); }, announce: t => { L.push('«' + t + '»'); }, stopTrack: () => { L.push('выключен'); }, duration: s => s + ' с', msg: () => null, getComputedStyle: el => el.вид || {translate: el.style.translate || 'none'},
       service: {blob: async () => { if(нач.сбой) throw Error('нет'); return 'blob:кружок'; }}, playback: {expect: () => () => !нач.включилиДругое, video: (rid, x, el) => { L.push('плеер ' + x.id); t.играет = el; }, current: () => ({media: t.играет}), stop(){}}});
-    const t = {m, c, L, film, note, рамка, пузырь, накрыто, ходы, ...взять(m, D.кружок + '\nconst пуск=(x,f)=>{if(x!==undefined)live=x;if(f)film=f;return live};', ['пуск', 'seatRound', 'syncRound', 'dropMini', 'wireMini', 'wireDial', 'skinOf', 'skinRide', 'playRound', 'corner'])}; return t; };
+    const t = {m, c, L, film, note, рамка, пузырь, накрыто, ходы, ...взять(m, D.кружок + '\nconst пуск=(x,f)=>{if(x!==undefined)live=x;if(f)film=f;return live};', ['пуск', 'seatRound', 'syncRound', 'dropMini', 'wireMini', 'wireDial', 'skinOf', 'skinRide', 'playRound', 'wakeFilm', 'filmOf', 'corner', 'tapRound'])}; return t; };
   const идёт = (ещё = {}) => ({mid: 5, rid: 'a', file: {duration: 10}, at: 0, dim: {x: 0, v: 0, to: 0}, go: {x: 0, v: 0, to: 0}, blink: 0, held: null, big: null, small: null, isSeen: true, isOn: false, isAway: false, ...ещё});
   { const t = стол(), it = t.пуск(идёт(), t.film), шаги = {}, где = имя => { t.seatRound(); шаги[имя] = [!!it.big, !!it.small]; }; где('на экране'); it.isSeen = false; где('ушёл с экрана'); it.isSeen = true; где('вернулись'); t.накрыто.вкладка = 'calls'; где('другая вкладка'); t.накрыто.вкладка = 'chats'; где('снова чат'); t.накрыто.раскрыт = true; где('раскрыли текст');
     t.накрыто.раскрыт = false; где('свернули'); t.m.документ.hidden = true; it.isSeen = false; где('страницы не видно'); r['где видно'] = шаги; }
@@ -1699,6 +1713,10 @@ const движение = (id, кадры = [], как = {}) => ({id, снято:
     const края = all => [Math.min(...all.map(b => b[0])), Math.min(...all.map(b => b[1])), Math.max(...all.map(b => b[2])), Math.max(...all.map(b => b[3]))]; r['подложка'] = [круг.round, лист.round, слой.внутри.length, края(вид(0)), края(вид(1)), [0, 3, 6, 9].map(i => вид(1)[i][2] - вид(1)[i][0]), t.ходы[0][2]]; }
   const включить = async (нач = {}) => { const t = стол(нач); await t.playRound('a', {id: 5, file: {round: true, duration: 10}}, нач.сам); await миг(); return [t.L, !!t.пуск(), t.играет ? [t.играет.muted, t.играет.loop] : null]; };
   r['включают'] = {'нажали': await включить(), 'следующий сам': await включить({сам: true}), 'включили другое, пока ехал': await включить({включилиДругое: true}), 'не загрузился': await включить({сбой: true}), 'идёт запись': await включить({запись: true}), 'идёт звонок': await включить({звонок: true})};
+  { const запись = {id: 5, file: {round: true, duration: 10}}, ряд = async (rid, part, пауза) => { const t = стол(); t.пуск(идёт(), t.film); t.film.paused = !!пауза; t.film.currentTime = 2; await t.tapRound(rid, запись, part); await миг(); return [t.L, t.film.currentTime]; };
+    const t = стол(); await t.tapRound('a', запись); await миг(); r['из карточки'] = {'не играл': t.L, 'играет': await ряд('a'), 'стоит': await ряд('a', undefined, true), 'потянули': await ряд('a', .6), 'потянули на паузе': await ряд('a', .6, true), 'другой чат': (await ряд('b'))[0][0]}; }
+  const заранее = async (нач, живой) => { const t = стол(нач); if(живой) t.пуск(идёт()); t.wakeFilm(); await миг(); const было = t.L.splice(0), src = t.filmOf().src || ''; t.wakeFilm(); await миг(); return [было, src, t.L.splice(0), t]; };
+  { const [было, src, снова, t] = await заранее({}); await t.playRound('a', {id: 5, file: {round: true, duration: 10}}, true); await миг(); r['заранее'] = {'с голосовым': [было, src, снова, t.L], 'не дали': (await заранее({неДают: true})).slice(0, 3), 'в приложении': (await заранее({приложение: true})).slice(0, 3), 'уже играет': (await заранее({}, true)).slice(0, 3)}; }
   out['кружок в ленте'] = r; });
 
 // ── реакции, которые ставят сами, конец поля ввода, знак записи ──
@@ -1728,6 +1746,32 @@ const движение = (id, кадры = [], как = {}) => ({id, снято:
   out['знак записи'] = r; });
 
 // ── плеер сверху, складывание поиска и список под прозрачной шапкой ──
+// ── карточка человека: что под какой вкладкой, что играет ──
+часть('карточка', async () => { const r = {};
+  const ВСЁ = [{id: 1, file: {id: 'f1', mime: 'image/jpeg', name: 'a.jpg'}}, {id: 2, file: {id: 'f2', mime: 'video/mp4', name: 'b.mp4'}}, {id: 3, file: {id: 'f3', mime: 'application/pdf', name: 'Накладная.pdf', size: 2048}}, {id: 4, file: {id: 'f4', mime: 'audio/mpeg', name: 'Песня.mp3', size: 4096, duration: 180}},
+    {id: 5, author: 'я', file: {id: 'f5', mime: 'audio/mp4', name: 'voice.m4a', voice: true, duration: 12}}, {id: 6, author: 'она', file: {id: 'f6', mime: 'video/mp4', name: 'round.mp4', round: true, duration: 9.4, transcript: 'слова'}}, {id: 7, author: 'она', text: 'вот https://example.com/a'}, {id: 8, deleted: true, file: {id: 'f8', mime: 'audio/mp4', voice: true}}].map(x => ({ts: 1767340000000, ...x}));
+  const стол = async () => { const m = мир(), c = m.ctx, L = [], el = узел('карточка'); let видно = null, слышно = null;
+    const ряды = {}, ряд = id => { if(!ряды[id]){ const e = ряды[id] = Object.assign(узел('ряд' + id), {dataset: {aid: String(id)}, toggleAttribute(){}}); e.querySelector('.paperRow').setAttribute('aria-label', 'Воспроизвести · запись'); } return ряды[id]; }, кнопки = ['media', 'files', 'music', 'voice', 'links'].map(k => Object.assign(узел(k), {dataset: {shared: 'tab:' + k}}));
+    const рельс = el.querySelector('.shTabs'), тело = el.querySelector('.shBody'), взятьИз = тело.querySelector; рельс.querySelectorAll = () => кнопки; рельс.contains = тело.contains = () => true;
+    тело.querySelector = s => { const id = /data-aid="(\d+)"/.exec(s)?.[1]; return id ? (тело.html.includes('data-aid="' + id + '"') ? ряд(id) : null) : взятьИз(s); };
+    const ячейка = id => { const e = узел('ячейка' + id), есть = new RegExp('<i class="[^"]*isFilm" data-thumb="' + id + '"').test(тело.html), время = узел('small'); e.dataset.thumb = String(id); e.время = время; e.querySelector = s => s === 'small' ? (есть ? null : время) : null; e.prepend = x => { e.внутри = x; }; return e; };
+    Object.assign(c, {IntersectionObserver: class { constructor(f){ видно = f; } observe(){} disconnect(){} }, wireTabLens: () => ({select(){}}), wirePhotoViewer: () => ({reset(){}, open(){}}), isCalm: () => true, saveOut: async (u, f) => { L.push(['скачать', f.name]); }, openOut(){}, copyOut: async () => {}, voiceTextIcon: '', squeeze: () => ({take(){}, drop(){}}), PRESS: {wait: 120, ms: 200}});
+    c.URL = Object.assign(function(...x){ return new URL(...x); }, {createObjectURL: b => 'blob:' + b.id, revokeObjectURL(){}});
+    m.документ.createElement = tag => Object.assign(узел(tag), {getContext: () => ({measureText: () => ({width: 20})})});
+    const звучит = {room: 'a', id: 0, media: {paused: false, currentTime: 3, duration: 9.4}}; let играет = null;
+    const t = {m, L, el, ...взять(m, D.карточка, ['wireShared'])}, свои = t.wireShared({el, motion(){}, authorName: a => a === 'она' ? 'Жанна' : '', service: {blob: async f => ({id: f.id})}, icon: n => '[' + n + ']', esc: x => String(x), day: () => 'день', now: () => 'время', bytes: n => n / 1024 + ' КБ', duration: n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'),
+      type: f => f.voice ? 'voice' : f.mime.startsWith('image/') ? 'image' : f.mime.startsWith('video/') ? 'video' : f.mime.startsWith('audio/') ? 'audio' : 'file', jump(){}, fail: e => { L.push('сбой ' + e.message); }, haptic(){}, roomId: () => 'a', isMe: a => a === 'я',
+      playback: {listen: f => { слышно = f; return () => {}; }, current: () => играет, audio: async (rid, x, part) => { L.push(['звук', rid, x.id, part]); }, orb: async (rid, x, part) => { L.push(['кружок', rid, x.id, part]); }, detach(){}}});
+    свои.update(ВСЁ); const нажать = async what => { el.шлю('click', {target: {closest: () => Object.assign(узел('кнопка'), {dataset: {shared: what}, tagName: 'BUTTON'})}}); await миг(); await миг(); };
+    return {...t, свои, тело, нажать, ячейка, ряд, двигать: async (id, на) => { el.шлю('input', {target: {dataset: {shared: 'seek:' + id}, valueAsNumber: на}}); await миг(); }, показать: async id => { const e = ячейка(id); видно([{target: e, isIntersecting: true}]); await миг(); await миг(); return e; }, играть: id => { играет = id ? {...звучит, id, file: ВСЁ[id - 1].file} : null; слышно(); }}; };
+  { const t = await стол(), где = {}; for(const k of ['media', 'files', 'music', 'voice', 'links']){ await t.нажать('tab:' + k); где[k] = [...new Set([...t.тело.html.matchAll(/data-shared="(?:view|save|play|link):(\d+)"/g)].map(x => +x[1]))]; } r['под вкладками'] = где;
+    await t.нажать('tab:voice'); r['ряды'] = [...t.тело.html.matchAll(/data-aid="(\d+)".*?<i class="([^"]*)"( data-thumb="\d+")?.*?<b class="paperName">([^<]*)<.*?paperTime">([^<]*)</g)].map(x => [+x[1], x[2], !!x[3], x[4], x[5]]); }
+  { const t = await стол(); await t.нажать('tab:voice'); await t.нажать('play:5'); await t.нажать('play:6'); await t.двигать(6, 600); await t.двигать(5, 250); await t.нажать('tab:music'); await t.нажать('play:4'); r['играют'] = t.L; }
+  { const t = await стол(); await t.нажать('tab:voice'); t.играть(6); const ряд = t.ряд(6), слова = () => [ряд.classList.contains('isOn'), ряд.querySelector('.paperTime').textContent, ряд.querySelector('input').value]; const идёт = слова(); t.играть(0); r['место в записи'] = [идёт, слова()]; }
+  { const t = await стол(); await t.нажать('tab:voice'); const готов = (e, duration) => { Object.assign(e.внутри, {duration, currentTime: 0}); try{ e.внутри.onloadedmetadata(); }catch{ t.L.push('сбой'); } }, кружок = await t.показать(6); готов(кружок, 9.4); await t.нажать('tab:media'); const ролик = await t.показать(2); готов(ролик, 65);
+    r['первый кадр'] = [[кружок.внутри.имя, кружок.внутри.src, кружок.внутри.muted, кружок.внутри.currentTime], [ролик.внутри.currentTime, ролик.время.textContent], t.L]; }
+  out['карточка'] = r; });
+
 часть('полоска плеера', async () => { const r = {};
   const стол = (нач = {}) => { const m = мир(), t = {L: []}; Object.assign(m.ctx, {isCalm: () => !!нач.тихо, whenSeen: a => a}); return Object.assign(t, {m, c: m.ctx}, взять(m, D.полоска, ['deckHtml', 'deckName', 'deckPages'])); };
   { const html = стол().deckHtml([.5, 1, 1.5, 2]); r['что в ней'] = [[...html.matchAll(/class="(pb\w+)" aria-label="([^"]*)"/g)].map(x => x.slice(1)), [...html.matchAll(/<button type="button" value="([^"]*)">([^<]*)</g)].map(x => x.slice(1)), /<span>1X<\/span>/.test(html)]; }
@@ -1820,7 +1864,7 @@ def работа(eq, тексты):
                                  кусок(связь, "async function copyOut("), кусок(связь, "function openOut(")]),
             "ссылки": "\n".join(кусок(код, имя) for имя in ("function* messageURLs(", "function messageLinks(", "function messageText(")),
             "буфер": кусок(код, "function wireClipboard("),
-            "запись": НАШ(код, "kind", "// The transport lives") + кусок(код, "function wireRecorder("),
+            "запись": НАШ(код, "kind", "// The transport lives"),
             "вывоз": кусок(код, "async function exportRecording("),
             "плеер": НАШ(код, "deck", "print") + кусок(код, "function wirePlayback("),
             "раздел": кусок(код, "const reelTop=", "\n") + связь[связь.index("let SHADOW=null"):связь.index("// Ссылка на скачивание в телеграме")]
@@ -1841,7 +1885,7 @@ def работа(eq, тексты):
                      + кусок(код, " function dispatch(key,b){", "\n }\n") + кусок(код, " function edit(f,mode){", "\n }\n"),
             "скрепка": кусок(код, " function closeAttach(){", "\n") + кусок(код, " function openAttach(){", "\n }\n") + "function пункт(a){switch(a){\n"
                        + кусок(код, "   case 'photos':case 'docs':case 'camera':case 'audioFile':{", "\n   }\n") + "}}\n",
-            "ушли": кусок(код, " bind(document,'visibilitychange',()=>{if(!document.hidden){poll()", "\n") + кусок(код, " function teardown(){", "\n }\n") + кусок(код, " function watchPins(feed){", "\n }\n"),
+            "ушли": "const можно={" + кусок(код, "    canPlay(rid,m){", "\n    },\n") + "}\n" + кусок(код, " function restTrack(){", "\n }\n") + кусок(код, " bind(document,'visibilitychange',()=>{if(!document.hidden){poll()", "\n") + кусок(код, " function teardown(){", "\n }\n") + кусок(код, " function watchPins(feed){", "\n }\n"),
             "выбор": кусок(код, " const messages=r=>", "\n") + кусок(код, " const msg=k=>", "\n") + кусок(код, " function albumIds(mid){", "\n }\n") + НАШ(код, "pick", "relay"),
             "пересылка": "".join(кусок(код, имя, "\n") for имя in (" const messages=r=>", " const msg=k=>")) + кусок(код, " function albumIds(mid){", "\n }\n") + НАШ(код, "pick", "relay") + НАШ(код, "relay", "menu")
                          + ПИСЬМА(код) + кусок(код, " async function submit(){", "\n }\n") + "const CLOCK='',FAILED='';\n",
@@ -1850,6 +1894,7 @@ def работа(eq, тексты):
             "любимые": кусок(код, " const FIRST_MOODS=", "\n") + код[код.index(" const HABIT="):код.index(" function moodSets(){")],
             "поле": НАШ(код, "foot", " // One transport drives both the top player"),
             "полоска": НАШ(код, "deck", "print"),
+            "карточка": "".join(кусок(код, имя) for имя in ("function* messageURLs(", "function messageLinks(", "function wireShared(")) + НАШ(код, "paper", "deck") + НАШ(код, "deck", "print"),
             "складка": НАШ(код, "fold", "reel"),
             "список": НАШ(код, "fold", "reel") + НАШ(код, "reel", "kind"),
             "чужое": кусок(код, "    let remote\n", "   validatePlayback()\n").replace("   validatePlayback()\n", ""),
@@ -1897,40 +1942,53 @@ def работа(eq, тексты):
     # запись: одна кнопка
     ГОЛОС, КРУГ = "Записать голосовое", "Записать видеосообщение"
     звук = {"channelCount": {"ideal": 1}, "echoCancellation": False, "noiseSuppression": False, "autoGainControl": False}
-    eq("Д11 короткое касание меняет микрофон и кружок: ничего не пишет и доступ не спрашивает", o["касание"],
-       [[["voice", "", ГОЛОС], ["round", "", КРУГ], ["voice", "", ГОЛОС]], 0, 0])
+    eq("Д11 короткое касание меняет микрофон и кружок: ничего не пишет и доступ не спрашивает; дрогнул и нажал дважды — один раз, увёл палец — ни разу, щелчок без пальца — меняет", o["касание"],
+       [[["voice", ГОЛОС], ["round", КРУГ], ["round", КРУГ], ["voice", ГОЛОС]], 0, 0, "voice", "round"])
     г = Пусто(o["голосовое"] or {})
     eq("Д12 голосовое по удержанию: микрофон как есть — без самоусиления, шумоподавления и эхоподавления", г["доступ"], [{"audio": звук, "video": False}])
     eq("Д13 голосовое пишется на 128 кбит/с", г["поток"], [{"mimeType": "audio/webm;codecs=opus", "audioBitsPerSecond": 128000}])
-    eq("Д14 палец убран — голосовое ушло, микрофон выключен, кнопка прежняя", [г["идёт"], г["ушло"], г["ошибки"], г["выключено"], г["после"]],
-       [["recording", ["recording"]], [["voice.webm", "audio/webm", 2.02, False]], [], [[True]], ["voice", "", ГОЛОС]])
-    eq("Д15 голосовое — не дольше двух минут", г["предел"], [120000])
+    eq("Д14 палец убран — сообщение уже в ленте, с волной из ста столбиков, а файл догоняет; поле на месте, микрофон выключен, нетронутую запись не пересобираем",
+       [г["идёт"], г["сразу"], г["ушло"], г["волна"], г["ошибки"], г["выключено"], г["сцена"], г["собирали"]],
+       [[["recording"], True, True, ["recording"]], [[2.11, False, "ждём"], False, False], [[2.11, False, ["voice.webm", "audio/webm"]]], [100, 1], [], [[True]], ["появилась", "ушла: sent"], 0])
+    eq("Д15 голосовое — не дольше двух минут, кружок — минуты: дальше сам встаёт на паузу, записанное цело, микрофон выключен", o["предел"],
+       {"голосовое": [120, ["замок", "пауза"], "paused", 0, True], "кружок": [59.5, ["пауза", "ролик"], "paused", 0, True]})
     к = Пусто(o["кружок"] or {})
     eq("Д16 кружок по удержанию: камера на себя, квадрат 480, звук — как у голосового", к["доступ"],
        [{"audio": звук, "video": {"facingMode": {"ideal": "user"}, "width": {"ideal": 480}, "height": {"ideal": 480}, "aspectRatio": {"ideal": 1},
-                                  "frameRate": {"ideal": 24, "max": 30}}}])
+                                  "frameRate": {"ideal": 30, "max": 30}}}])
     eq("Д17 кружок: 64 кбит/с звука и 0,9 Мбит/с картинки — минута проходит в десять мегабайт", к["поток"],
        [{"mimeType": "video/webm;codecs=vp8,opus", "audioBitsPerSecond": 64000, "videoBitsPerSecond": 900000}])
-    eq("Д18 палец убран — ушёл кружок, камера и микрофон выключены", [к["ушло"], к["ошибки"], к["выключено"]],
-       [[["round.webm", "video/webm", 2.02, True]], [], [[True, True]]])
-    eq("Д19 кружок — не дольше минуты", к["предел"], [60000])
-    eq("Д20 кружок больше десяти мегабайт не уходит: сказано словами, камера выключена", o["кружок велик"],
-       [[], ["Видео больше 10 МБ. Запишите более короткий ролик."], [[True, True]]])
-    eq("Д21 уровень на кнопке: тихая речь видна, громкое — в полный рост, дальше — от самого громкого за запись", o["уровень"],
-       [["0.69", "1.00", "0.82", "0.10"], 1, []])
-    eq("Д22 короче трети секунды — ничего не уходит, ошибки нет, микрофон выключен", o["коротко"], [[], [], "", [[True]]])
-    eq("Д23 влево — отмена: запись брошена сразу, микрофон выключен", o["влево"], [["", [[True]]], [], []])
-    eq("Д24 вверх — замок: палец убран, запись идёт; нажатие отправляет", o["замок"],
-       [[True, "Отправить голосовое"], [["recording"], 0], [["voice.webm", "audio/webm", 4.02, False]], [[True]]])
-    eq("Д25 палец убрали раньше разрешения — микрофон включённым не остаётся", o["до разрешения"], [1, [[True]], 0, [], [], ""])
-    eq("Д26 в доступе отказано — сказано, где разрешить", o["отказ"], [["Разрешите доступ к микрофону в настройках устройства."], ""])
+    eq("Д18 палец убран — ушёл кружок, волны у него нет, камера и микрофон выключены", [к["ушло"], к["волна"], к["ошибки"], к["выключено"], к["сцена"]],
+       [[[2.11, True, ["round.webm", "video/webm"]]], None, [], [[True, True]], ["появилась", "камера видна", "ушла: sent"]])
+    eq("Д19 отпустили: далеко влево или бросили — отмена, высоко вверх или бросили — замок, чуть — отправка; решает сторона, в которую увели дальше", o["куда отпустили"],
+       {"чуть влево": "ушла: sent", "далеко влево": "ушла: cancelled", "бросил влево": "ушла: cancelled", "чуть вверх": "ушла: sent", "высоко": "замок", "бросил вверх": "замок", "наискось, выше": "замок"})
+    ку = Пусто(o["куски"] or {})
+    eq("Д20 запись из кусков: выбранное — по всем кускам, волна — от самого громкого места в выбранном, собирают заново только обрезанное и дописанное", {k: ку[k] for k in ("всего", "серединка", "первый", "ничего", "волна", "волна первого", "собирали", "обрезали", "пусто")},
+       {"всего": 2, "серединка": [[0.5, 1], [0, 0.5]], "первый": [[0, 1]], "ничего": [], "волна": [0.25, 0.25, 1, 1], "волна первого": [1, 1], "собирали": [[[0, 1], [0, 1]]], "обрезали": [0.5, [[0.25, 0.75]]], "пусто": "Записи нет"})
+    eq("Д206 рисунок на паузе: ровная и тихая речь видна, один хлопок не прижимает остальное к полу, в тишине столбики лежат", ку["рисунки"],
+       {"ровно": [0.56] * 4, "тихо": [0.45] * 4, "хлопок": [0.11, 0.11, 1, 0.11], "тишина": [0] * 4})
+    eq("Д21 уровень: тихая речь видна, громкое — в полный рост, дальше — от самого громкого за последние секунды", o["уровень"], [0.21, 0.7, 0.35, 0.01])
+    eq("Д22 голосовое короче полсекунды и кружок короче секунды не уходят, ошибки нет, микрофон выключен", o["коротко"],
+       {"голосовое": [[], [], True, False, "ушла: dropped"], "кружок": [[], [], True, False, "ушла: dropped"], "голосовое подлиннее": [[[0.61, False, ["voice.webm", "audio/webm"]]], [], True, False, "ушла: sent"]})
+    eq("Д23 влево дальше ста пятидесяти — отмена, отпускать не надо: микрофон выключен, поле на месте", o["влево"], [[True, 140], [False, [[True]], False], 0, [], "ушла: cancelled"])
+    eq("Д24 вверх — замок: палец убран, запись идёт; отправляет кнопка", o["замок"], ["замок", [["recording"], 0, True], [[4.35, False, ["voice.webm", "audio/webm"]]], [[True]]])
+    eq("Д25 палец убрали раньше разрешения — микрофон включённым не остаётся", o["до разрешения"], [1, [[True]], 0, 0, [], False])
+    д = Пусто(o["доступ"] or {})
+    НЕ_ДАЛИ = "Разрешите доступ к микрофону в настройках устройства."
+    eq("Д26 в доступе отказано — сказано, где разрешить; запрещён давно — не спрашиваем; спросят впервые — запись начнётся со следующего раза", [д["не дали"], д["запрещён давно"], д["спросят впервые"], д["камеру запретили"]],
+       [[[НЕ_ДАЛИ], False, False, "ушла: dropped"], [[НЕ_ДАЛИ], 0, 0], [[1, 0, [[True]]], [], 1, True], [True, ["Разрешите доступ к камере и микрофону в настройках устройства."]]])
     eq("Д27 нет микрофона и камеры — слова без совета открыть по HTTPS", o["нет устройств"],
        [["Микрофон недоступен. Прикрепите аудиофайл."], ["Камера недоступна."]])
     eq("Д28 кнопка выключена на время разговора: не пишет, режим не меняет, палец не держит", o["выключена"], ["voice", 0, 0, False])
-    eq("Д29 раздел закрыли — запись брошена, микрофон выключен", o["брошена"], [True, False, [], [[True]], ""])
-
-    eq("Д51 пауза времени не пишет, «проверка» останавливает и выключает микрофон, отправка из неё уходит", o["пауза и правка"],
-       [[["paused", "paused"], ["recording", "recording"], ["inactive", "preview", 0, [[True]]]], [["voice.webm", "audio/webm", 1.52, False]], [], "idle"])
+    п = Пусто(o["прервали"] or {})
+    eq("Д29 чат закрыли — запись брошена; позвонили — ждёт на паузе; палец отняла система — заперлась; микрофон при этом не остаётся включённым", [п["чат закрыли"], п["позвонили"], п["палец отняли"], п["отняли, пока спрашивал доступ"], п["второй палец"]],
+       [[False, 0, [[True]], "ушла: cancelled"], [True, "paused", [[True]], True], [True, "замок", "recording"], [False, [[True]]], [True, 1, 0]])
+    eq("Д29а браузер записи так и не отдал — через четыре секунды сообщению сказано, что файла не будет", п["браузер записи не отдал"], [[[1.11, False, "ждём"]], [[1.11, False, None]], [[True]]])
+    eq("Д51 пауза времени не пишет и выключает микрофон, её слушают; «дальше» дописывает, обрезанное собирается из кусков", o["пауза и правка"],
+       [[[1.09, "paused", "inactive", [True]], [1.09, "paused", "inactive", [True]], [1.09, "recording", "recording", [True, False], True], [2.09, "paused", "inactive", [True, True]]],
+        ["звук voice.wav", True, [0, True], False, 0], [[1, False, ["voice.wav", "audio/wav"]]], [[[0.5, 1.09], [0, 0.41]]], "idle", ["появилась", "замок", "пауза", "дальше", "пауза", "ушла: sent"]])
+    eq("Д52а записанное удалили — ничего не уходит, поле на месте", o["удалил"], [0, False, False, "ушла: deleted", "idle"])
+    eq("Д52б с клавиатуры: пробел держат — запись, стрелка вверх — замок, отпустили — пишет дальше", o["клавишей"], [1, [True, "замок"], 1])
 
     # запись после обрезки
     об = Пусто(o["обрезка"] or {})
@@ -1986,12 +2044,16 @@ def работа(eq, тексты):
     eq("Д49 разговор кончился — через полсекунды прочитано, кружки идут дальше", o["звонок кончился"], [[], ["seen", "resume"]])
     eq("Д50 раздел убран — пакет остановлен и снят со страницы", o["раздел убран"], [["0", True, False, False], True, ["pause", "destroy"]])
 
+    кк = Пусто(o["кнопки камеры"] or {})
+    eq("Д29б «Другая камера» и вспышка выходят один раз и не мигают; камера одна — кнопки нет, и второй раз она не мелькает", [кк["телефон"], кк["компьютер"], кк["телефон с одной камерой"]],
+       [[["камера 1", "вспышка 1"], []] * 2, [["вспышка 1"], []] * 2, [["камера 1", "вспышка 1"], ["камера 0"], ["вспышка 1"], []]])
+    eq("Д29в сзади фонарика нет — вспышка ушла; повернули обратно — вернулась", кк["сзади без фонарика"], [["вспышка 0"], ["вспышка 1"]])
     # отклик: что почувствовал палец
     бил = Пусто(o["бил"] or {})
-    eq("Д53 запись: касание — light; удержал — medium, ушло — light; влево — warning; вверх — rigid", [бил[k] for k in (
-        "касание", "удержал и отпустил", "отмена влево", "замок и отправка", "отпустил до разрешения")],
-       [["light", "light"], ["medium", "light"], ["medium", "warning"], ["medium", "rigid", "light"], ["medium"]])
-    eq("Д54 запись: пауза, снова, проверка и отправка — по одному light", бил["замок, пауза, снова, проверка, отправка"], ["medium", "rigid"] + ["light"] * 4)
+    eq("Д53 запись: касание и начало — light, ушло — selection, замок — rigid, слишком коротко и отказ — error, отмена — без удара", [бил[k] for k in (
+        "касание", "удержал и отпустил", "отмена влево", "замок и отправка", "отпустил до разрешения", "коротко: голосовое", "в доступе отказали", "удалил записанное")],
+       [["light"] * 2, ["light", "selection"], ["light"], ["light", "rigid", "selection"], ["light", "error"], ["light", "error"], ["light", "error"], ["light"]])
+    eq("Д54 запись: пауза, слушать, дальше — по одному light", бил["замок, пауза, слушать, дальше, пауза, отправка"], ["light", "rigid"] + ["light"] * 4 + ["selection"])
     eq("Д55 скорость: касание, насечка ползунка и выбор — selection, меню по удержанию — medium",
        [бил["скорость касанием"], бил["меню скорости: удержал, две насечки, выбрал"]], [[""] * 4, ["medium", "", "", ""]])
     отк = Пусто(o["отклик раздела"] or {})
@@ -2088,9 +2150,10 @@ def работа(eq, тексты):
     eq("Д96а передумал — вернулось, сервер ничего не узнал; сервер отказал — тоже вернулось, и сказано", [у["у себя, но передумал"], у["у себя, а сервер отказал"]],
        [[["плашка ушла", "лента без "], ""], [["плашка ушла", "deleteMine a 1", "лента без ", "ошибка: нет"], ""]])
     eq("Д96б удаляет дальше, не дожидаясь, — прежнее уходит на сервер тут же", у["удаляет дальше, не дожидаясь"], [["плашка ушла", "deleteMine a 1"], "1,2"])
-    СРАЗУ, встало = "удалённое — на сервер", ["профиль встал", "звук встал"]
-    eq("Д96в свернули, закрыли раздел или открыли другой чат — отложенное удаление уходит на сервер тут же; идущая запись отложена, звук встал", o["ушли"],
-       {"свернули": [[СРАЗУ, *встало], ["спросить", "прочитано"], [СРАЗУ, "запись отложена", *встало], [СРАЗУ, "запись брошена", *встало]], "закрыли раздел": [[СРАЗУ, "связь закрыта"], []], "открыли другой чат": [СРАЗУ]})
+    СРАЗУ, встало = "удалённое — на сервер", ["профиль встал"]
+    в_фоне = (o["ушли"] or {}).pop("и в фоне", None)
+    eq("Д96в свернули, закрыли раздел или открыли другой чат — отложенное удаление уходит на сервер тут же; идущая запись отложена", o["ушли"],
+       {"свернули": [[СРАЗУ, *встало], ["спросить", "прочитано"], [СРАЗУ, "запись отложена", *встало]], "закрыли раздел": [[СРАЗУ, "связь закрыта"], []], "открыли другой чат": [СРАЗУ]})
     eq("Д97 удалил другой — рассыпается то, что было на экране; своё второй раз — нет; чата не видно — рассыпать нечего", [у["удалил другой"], у["удалил другой, а чата не видно"]], [["снимок", [[1]]], [0] * 4])
     МНОГО = ["error", "«Можно выбрать до 20 сообщений»"]
     eq("Д160 выбирают до двадцати, дальше — отказ словами; альбом отмечается и снимается целиком", у["не больше двадцати"], [[19, МНОГО], [20, МНОГО], [20, True], 17])
@@ -2166,6 +2229,11 @@ def работа(eq, тексты):
     eq("Д186 кружок включают: звук заводится прямо в нажатии; пока ехал, включили другое — молчит; не загрузился — сказано; идёт запись или звонок — нельзя", к["включают"],
        {"нажали": [["звучит тишина", "плеер 5", "звучит blob:кружок"], True, [False, False]], "следующий сам": [["плеер 5", "звучит blob:кружок"], True, [False, False]], "включили другое, пока ехал": [["звучит тишина"], False, None],
         "не загрузился": [["звучит тишина", "выключен", "«Не удалось воспроизвести видеосообщение»"], False, None], "идёт запись": [[], False, None], "идёт звонок": [[], False, None]})
+    eq("Д186а включили голосовое — тем же нажатием разбужен и кружок: следом он пойдёт сам; не дали — будим в другой раз; приложение обходится без этого, играющий не трогаем", [под["кружку"], к["заранее"]],
+       [[[0], []], {"с голосовым": [["звучит тишина"], "тишина", [], ["плеер 5", "звучит blob:кружок"]], "не дали": [["звучит тишина"], "", ["звучит тишина"]], "в приложении": [[], "", []], "уже играет": [[], "", []]}])
+
+    eq("Д186б нажали на кружок в карточке: не играл — пошёл, играет — встал, стоит — дальше; потянули место — кадр там же, ход не меняется; тот же номер в другом чате — другой кружок", к["из карточки"],
+       {"не играл": ["звучит тишина", "плеер 5", "звучит blob:кружок"], "играет": [["встал"], 2], "стоит": [["пошёл с 2.00"], 2], "потянули": [[], 6], "потянули на паузе": [[], 6], "другой чат": "плеер 5"})
 
     # реакции, которые ставят сами, конец поля, знак записи
     л, пл, зн = Пусто(o["любимые реакции"] or {}), Пусто(o["конец поля"] or {}), Пусто(o["знак записи"] or {})
@@ -2200,6 +2268,20 @@ def работа(eq, тексты):
     eq("Д198 шапка — цвета закреплённых, пока они под ней, и чернеет, когда ушли; закреплённых нет — чёрная", сп["цвет шапки"], ["26 25 28", "13 13 14", "0 0 0", "0 0 0"])
     eq("Д199 список катится — плеер едет в нём двойником, встал — снова настоящий; под пальцем держится двойник", сп["плеер едет с ним"], [[["двойник"], True], True, [False, ["двойник", "настоящий"]], True, "40px"])
     eq("Д200 листнули папку — сложенный поиск остаётся сложенным, раскрытый — раскрытым", сп["соседняя папка"], [0, 300, 0, 54, 54])
+
+    eq("Д96г свернули приложение — голосовое и музыка идут дальше и следующее заводится само, а кружок и видео ждут на своём месте", в_фоне,
+       [["картинка встала", "профиль встал", "профиль встал"], [[False, True], [True, True], [True, True]], [False, True, True]])
+
+    # карточка человека
+    кч = Пусто(o["карточка"] or {})
+    eq("Д201 в карточке фото и видео — в «Медиа», документы — в «Файлах», песни — в «Музыке», а голосовые и кружки — вместе; удалённого нет", кч["под вкладками"],
+       {"media": [2, 1], "files": [3], "music": [4], "voice": [6, 5], "links": [7]})
+    eq("Д202 ряд голосового и кружка — чьё и сколько длится; в круге у кружка — его первый кадр", кч["ряды"],
+       [[6, "docIcon play isFilm", True, "Жанна", "0:09"], [5, "docIcon play", False, "Вы", "0:12"]])
+    eq("Д203 нажали на ряд — кружок играет кружком, остальное — звуком; потянули место — оттуда", кч["играют"],
+       [["звук", "a", 5, None], ["кружок", "a", 6, None], ["кружок", "a", 6, 0.6], ["звук", "a", 5, 0.25], ["звук", "a", 4, None]])
+    eq("Д204 пока играет — в ряду место в записи, кончил — снова длина", кч["место в записи"], [[True, "0:03", 319], [False, "0:09", 0]])
+    eq("Д205 первый кадр виден и на айфоне: ролик сдвинут на сотую секунды; у видео ещё и длина", кч["первый кадр"], [["video", "blob:f6", True, 0.01], [0.01, "1:05"], []])
 
     # запись без ожидания
     з, грузим = Пусто(o["запись без ожидания"] or {}), lambda имя, сек=2: ["грузим", имя, True, сек, False]
@@ -2629,40 +2711,60 @@ def порчи(тексты):
         ("копирование: галочка остаётся навсегда", "     mark.classList.remove('copied')\n", ""),
         ("копирование: «Скопировано» не объявлено", "   status.textContent='Скопировано'\n", ""),
         ("копирование: о сбое молчим", "   if(error){reset();notify(error);return}\n", "   if(error){reset();return}\n"),
-        # запись: одна кнопка
-        ("запись: микрофон с самоусилением браузера, как в пакете", *без("record.mic")),
+        # запись в браузере: одна кнопка
         ("запись: самоусиление микрофона включено", "autoGainControl:false", "autoGainControl:true"),
         ("запись: шумоподавление браузера включено", "noiseSuppression:false", "noiseSuppression:true"),
         ("запись: эхоподавление браузера включено", "echoCancellation:false", "echoCancellation:true"),
-        ("запись: голос на 56 кбит/с, как в пакете", *без("record.rate")),
-        ("запись: кружок на 1,2 Мбит/с — минута не проходит в десять мегабайт", *без("record.rate-video")),
-        ("запись: «откройте по HTTPS» про микрофон", *без("record.none")),
-        ("запись: «откройте по HTTPS» про камеру", *без("record.none-camera")),
-        ("запись: выключенная кнопка держит палец", *без("record.disabled")),
-        ("запись: кружок до двадцати мегабайт, как в пакете", *без("record.size-take")),
-        ("запись: столбики уровня прежним замером — тихая речь на нуле", *без("record.meter", "record.meter-hold")),
-        ("запись: уровень меряется не от самого громкого за запись", "      t.top=Math.max(rms,(t.top||0)*.995,.01)\n", "      t.top=Math.max(rms,.01)\n"),
-        ("запись: касание режим не меняет", "    clearPointer()\n    if(!t){toggleMode();return}\n", "    clearPointer()\n    if(!t)return\n"),
-        ("запись: касание меняет режим дважды", "    if(e.detail&&ignoreClick){ignoreClick=false;return}\n", ""),
-        ("запись: кружок пишется голосовым", "      begin(round)\n", "      begin(false)\n"),
-        ("запись: кружок уходит голосовым", "    if(t.video)onReady(file,duration,true,origin)\n", "    if(false)onReady(file,duration,true,origin)\n"),
-        ("запись: предел вдесятеро больше", "max:(video?60:120)-prefix}", "max:(video?600:1200)-prefix}"),
-        ("запись: обрывок короче трети секунды — ошибкой на экран", "      if(performance.now()-t.start<minClip){reset();return}\n", ""),
-        ("запись: влево не отменяет", "    if(dx>=78&&dx>=dy){\n", "    if(false){\n"),
-        ("запись: вверх не запирает", "    if(dy>=56&&dy>dx){\n", "    if(false){\n"),
-        ("запись: палец убрали до разрешения — запись начинается сама", "    // A release during permission capture must never leave the microphone on.\n"
-         "    if(t.mode==='requesting'){reset();return}\n", "    // A release during permission capture must never leave the microphone on.\n"),
-        ("запись: разрешение пришло после отмены — микрофон остался включён", "      if(current!==t){stream.getTracks().forEach(track=>track.stop());return}\n",
-         "      if(current!==t)return\n"),
-        ("запись: после записи микрофон остаётся включён", "    t.stream?.getTracks().forEach(track=>{track.onended=null;track.stop()})\n", ""),
-        ("запись: отклик — одним видом на всё, как в пакете", *без("record.feel-kind", "record.feel-mode", "record.feel-cancel", "record.feel-send", "record.feel-pause", "record.feel-lock")),
-        ("запись: начало записи — молча", "{requesting:'medium',preview:'light'", "{preview:'light'"),
-        ("запись: отмена — лёгким", *без("record.feel-cancel")),
-        ("запись: замок — лёгким", "if(pointer?.locked)haptic('rigid')", "if(pointer?.locked)haptic('light')"),
-        ("запись: пауза — молча", "    onMode(resume?'recording':'paused',t.video)\n    haptic('light')\n", "    onMode(resume?'recording':'paused',t.video)\n"),
-        ("запись: пауза идёт в счёт", "        t.start+=performance.now()-t.pausedAt\n", ""),
-        ("запись: на паузе страница думает, что запись идёт", "    onMode(resume?'recording':'paused',t.video)\n", "    onMode('recording',t.video)\n"),
-        ("запись: проверка отправляет сразу", "$('.recReview').onclick=()=>{t.listen=true;stop(t)}", "$('.recReview').onclick=()=>{t.listen=true;stop(t,true)}"),
+        ("запись: голос на 56 кбит/с", "audioBitsPerSecond:round?64000:128000", "audioBitsPerSecond:round?64000:56000"),
+        ("запись: кружок на 1,2 Мбит/с — минута не проходит в десять мегабайт", "...(round&&{videoBitsPerSecond:900000})", "...(round&&{videoBitsPerSecond:1200000})"),
+        ("запись: нет микрофона — молчит", "return onError(round?'Камера недоступна.':'Микрофон недоступен. Прикрепите аудиофайл.')", "return"),
+        ("запись: выключенная кнопка держит палец", "if(e.isPrimary&&!e.button&&!button.disabled)pen.press(e)", "if(e.isPrimary&&!e.button)pen.press(e)"),
+        ("запись: уровень — как есть, тихая речь не видна", "level=.7*peak/loud", "level=.7*peak"),
+        ("запись: уровень меряется не от самого громкого", "loud=Math.max(peak,loud*.998,.01)", "loud=Math.max(peak,.01)"),
+        ("запись: касание режим не меняет", "   lastTap=now()\n   toggle()\n", "   lastTap=now()\n"),
+        ("запись: дрогнул палец — режим сменился дважды", "||now()-lastTap<PEN_TWICE)return", ")return"),
+        ("запись: палец увели, а режим сменился", "if(isLost||far>=24||", "if(isLost||"),
+        ("запись: щелчок вдогонку меняет режим ещё раз", "if(!e.detail&&step==='idle')toggle()", "if(step==='idle')toggle()"),
+        ("запись: щелчок без пальца ничего не меняет", "click(e){if(!e.detail&&step==='idle')toggle()}", "click(e){}"),
+        ("запись: кружок пишется голосовым", "  take=penTake(round)\n", "  take=penTake(false)\n"),
+        ("запись: предел вдесятеро больше", "most=round?59.5:120", "most=round?595:1200"),
+        ("запись: обрывок уходит сообщением", "  if(own.seconds<own.least){haptic('error');return close('dropped')}\n", ""),
+        ("запись: влево не отменяет", "if(slip.now==='cancel')close('cancelled')", "if(false)close('cancelled')"),
+        ("запись: вверх не запирает", "else if(slip.now==='lock')lock()", "else if(false)lock()"),
+        ("запись: отпустили далеко слева — всё равно ушло", "left>100||vx<-400?'cancel'", "vx<-400?'cancel'"),
+        ("запись: бросок влево не отменяет", "left>100||vx<-400?'cancel'", "left>100?'cancel'"),
+        ("запись: бросок вверх не запирает", "up>60||up>0&&vy<-400?'lock'", "up>60?'lock'"),
+        ("запись: бросок меряют по всему пути", "start=finger.trail.find(p=>end[0]-p[0]<80)||end", "start=finger.trail[0]"),
+        ("запись: наискось решает не та сторона", "=>left>up?(left>100", "=>left>0?(left>100"),
+        ("запись: разрешение пришло после отмены — микрофон остался включён", "  if(mine!==turn)return penDrop(stream)\n", "  if(mine!==turn)return\n"),
+        ("запись: после записи микрофон остаётся включён", "  penDrop(job.stream)\n", ""),
+        ("запись: начало записи — молча", "  haptic('light')\n  // Телефон ещё не спрашивал", "  // Телефон ещё не спрашивал"),
+        ("запись: замок — лёгким", "  isLocked=true\n  haptic('rigid')\n", "  isLocked=true\n  haptic('light')\n"),
+        ("запись: пауза — молча", "  free()\n  haptic('light')\n  const closing", "  free()\n  const closing"),
+        ("запись: ушло — молча", "  haptic('selection')\n  curtain.show()\n", "  curtain.show()\n"),
+        ("запись: на паузе записанное пропало", "  if(job.at)clips.push(clip)\n", ""),
+        ("запись: на паузе страница думает, что запись идёт", "  onMode('paused',own.round)\n", "  onMode('recording',own.round)\n"),
+        ("запись: вырезанное всё равно уходит", "const part=step==='still'&&!stage.cut.isWhole?stage.cut.part:null", "const part=null"),
+        ("запись: «дальше» — прежний звук играет поверх новой записи", "  const own=take,part=stage.cut.isWhole?null:stage.cut.part\n  hush()\n", "  const own=take,part=stage.cut.isWhole?null:stage.cut.part\n"),
+        ("запись: прослушали до конца, а звук идёт дальше", "if(tone.isPlaying&&(tone.isOver||tone.time>=end-.015))ended()", "if(tone.isPlaying&&tone.isOver)ended()"),
+        ("запись: файла не будет, а сообщение ждёт его вечно", ".then(file=>item.ready(file),()=>item.ready(null))", ".then(file=>item.ready(file),()=>{})"),
+        ("запись: браузер не отдал файл — ждём вечно", "const wait=setTimeout(end,4000)", "const wait=0"),
+        ("запись: нетронутую собирают заново", "  if(some.length===1&&one.start<1e-6&&one.end>one.duration-1e-3)return one.file\n", ""),
+        ("запись: сейчас спросят про микрофон, а запись уже идёт", "  if(allowed==='prompt'){free();return ask(round)}\n", ""),
+        ("запись: микрофон запрещён давно, а мы спрашиваем", "if(allowed==='denied'){", "if(false){"),
+        ("запись: камеру запретили — молчит и микрофон", "(round?['microphone','camera']:['microphone'])", "['microphone','camera']"),
+        ("запись: в доступе отказали — молчит", "   onError(penWhy(error,own.round))\n", ""),
+        ("запись: позвонили — записанное пропало", "else if(step==='running')take.isOpen||take.seconds?pause():close('dropped')", "else if(step==='running')close('dropped')"),
+        ("запись: палец отняла система — сообщение ушло", "if(isLost)take.isOpen?lock():close('dropped')", "if(isLost)finish()"),
+        ("запись: чат закрыли, а микрофон слушает", "  cancel:()=>close(step==='still'?'deleted':'cancelled'),\n", "  cancel(){},\n"),
+        ("запись: чужой палец отпускает кнопку", "on('pointerup',e=>{if(finger?.id===e.pointerId){", "on('pointerup',e=>{if(finger){"),
+        ("запись: клавишей не запереть", "if(finger?.id==='key'&&e.key==='ArrowUp')", "if(false)"),
+        ("запись: кружку пририсовали волну", "round?undefined:own.peaks(100,[from,to])", "own.peaks(100,[from,to])"),
+        ("запись: на паузе хлопок прижимает остальное к полу", "full=Math.max(.01,1.8*all.reduce((a,b)=>a+b,0)/count)", "full=Math.max(.01,...all)"),
+        ("запись: волна обрезанного — от всей записи", "   const all=tops(count,part),full=Math.max(.01,...all)\n", "   const all=tops(count,[0,own.seconds]),full=Math.max(.01,...all)\n"),
+        ("запись: выбранное — только из первого куска", "   offset+=clip.end-clip.start\n  }\n  return some\n", "   offset+=clip.end-clip.start\n   break\n  }\n  return some\n"),
+        ("запись: отправили, а поле не вернулось", "  curtain.show()\n  onMode('idle',round)\n  const item=", "  onMode('idle',round)\n  const item="),
+        ("запись: удалили, а поле не вернулось", "  take.close()\n  curtain.show()\n", "  take.close()\n"),
         # запись после обрезки
         ("обрезка: WAV на 24 кГц, как в пакете", *без("record.wav-rate")),
         ("обрезка: куски встык, со щелчком", *без("record.wav-edges")),
@@ -2703,6 +2805,9 @@ def порчи(тексты):
         ("плеер: закрыли, а запись всё равно заиграла", "   return ()=>key===generation\n", "   return ()=>true\n"),
         ("плеер: после записи ничего дальше", "     if(!skipBy(1)&&!next(active))stop()\n", "     if(!skipBy(1))stop()\n"),
         ("плеер: у следующей записи новый проигрыватель — айфон её не заиграет", "woken=spare||wakePlayer()", "woken=wakePlayer()"),
+        ("плеер: кружок после голосового молчит", "   if(!spare&&m.file.voice)wake()\n", ""),
+        ("плеер: кружок будят и с музыкой", "   if(!spare&&m.file.voice)wake()\n", "   if(!spare)wake()\n"),
+        ("плеер: кружок будят, когда нажатия уже нет", "   if(!spare&&m.file.voice)wake()\n", "   if(m.file.voice)wake()\n"),
         ("плеер: музыка — «прослушано»", "   let isFresh=!music\n", "   let isFresh=true\n"),
         ("плеер: о каждом продолжении — снова «прослушано»", "if(isFresh){isFresh=false;began(active)}", "if(isFresh){began(active)}"),
         ("плеер: кружок, вставший в конце, плеер не закрывает", "     on('pause',atEnd)\n", ""),
@@ -2761,11 +2866,16 @@ def порчи(тексты):
         ("отмена: вернул, а сервер всё равно удалил", " const undoBack=()=>dropUndo()?.back()", " const undoBack=()=>undo?.back()"),
         ("отмена: нажал — и ничего не вернулось", " const undoBack=()=>dropUndo()?.back()", " const undoBack=()=>dropUndo()"),
         ("отмена: плашка без кнопки", "+(back?btn('undoBack','Отмена','Отмена'):'')\n", "+''\n"),
-        ("отмена: свернули приложение — удаление забыто", "else {flushUndo();if(rec?.active())(rec.rest||rec.cancel)();", "else {if(rec?.active())(rec.rest||rec.cancel)();"),
+        ("в фоне: голосовое обрывается", "rec.rest();profile.pause();restTrack()}})\n", "rec.rest();profile.pause();playback?.current()?.media.pause()}})\n"),
+        ("в фоне: кружок играет, хоть его и не видно", "   if(media?.matches('video'))media.pause()\n", ""),
+        ("в фоне: следующее голосовое не заводится", "if(document.hidden&&type(m?.file||playback.current()?.file)==='video')return false", "if(document.hidden)return false"),
+        ("в фоне: заводится и ролик", "     if(document.hidden&&type(m?.file||playback.current()?.file)==='video')return false\n", ""),
+        ("в фоне: продолжить можно и ролик", "type(m?.file||playback.current()?.file)==='video'", "type(m?.file)==='video'"),
+        ("отмена: свернули приложение — удаление забыто", "else {flushUndo();if(rec?.active())rec.rest();", "else {if(rec?.active())rec.rest();"),
         ("отмена: закрыли раздел — удаление забыто", "   endPreview();flushUndo()\n", "   endPreview()\n"),
         ("отмена: открыли другой чат, а «Отмена» висит над ним", " function watchPins(feed){\n   flushUndo()\n", " function watchPins(feed){\n"),
-        ("запись: свернули приложение — микрофон слушает дальше", "if(rec?.active())(rec.rest||rec.cancel)();profile.pause()", "profile.pause()"),
-        ("запись: свернули приложение — записанное пропало", "if(rec?.active())(rec.rest||rec.cancel)();profile.pause()", "if(rec?.active())rec.cancel();profile.pause()"),
+        ("запись: свернули приложение — микрофон слушает дальше", "if(rec?.active())rec.rest();profile.pause()", "profile.pause()"),
+        ("запись: свернули приложение — записанное пропало", "if(rec?.active())rec.rest();profile.pause()", "if(rec?.active())rec.cancel();profile.pause()"),
         ("рассыпание: своё не отличает от чужого", "m=>m.deleted&&!localRemovals.has(m.id)", "m=>m.deleted"),
         ("рассыпание: удалил другой — молча пропало", "        if(ids.length)remote=dissolve.capture($('.feed'),ids)\n", ""),
         ("рассыпание: под открытым листом", "recent?.id===id&&!modal&&!leaving&&!profile", "recent?.id===id&&!leaving&&!profile"),
@@ -2887,7 +2997,12 @@ def порчи(тексты):
         ("кружок: расшифровка растёт из углов не по порядку", "const cornersOf=look=>['TopLeft','TopRight','BottomRight','BottomLeft']", "const cornersOf=look=>['TopLeft','TopRight','BottomLeft','BottomRight']"),
         ("кружок: расшифровка растёт из квадрата", "cornersOf(look):Array(4).fill(width/2)", "cornersOf(look):Array(4).fill(0)"),
         ("кружок: закрыли, пока ехал, — а он заиграл", "   if(destroyed||!isWanted())return\n   if(!data)", "   if(destroyed)return\n   if(!data)"),
-        ("кружок: браузер не даёт ему звука", "   if(!SLIDE&&!isNext){el.src=HUSH;el.play().catch(()=>{})}\n", ""),
+        ("кружок: браузер не даёт ему звука", "   if(!isNext)wakeFilm()\n", ""),
+        ("кружок: будят и того, кто идёт сам", "   if(!isNext)wakeFilm()\n", "   wakeFilm()\n"),
+        ("кружок: будят и в приложении", "   if(SLIDE)return\n   const el=filmOf()\n", "   const el=filmOf()\n"),
+        ("кружок: тишина обрывает играющий", "   if(live||el.src)return\n", "   if(el.src)return\n"),
+        ("кружок: будят каждым голосовым", "   if(live||el.src)return\n", "   if(live)return\n"),
+        ("кружок: отказали раз — больше не будим", "el.play().catch(()=>{if(el.src===HUSH)el.removeAttribute('src')})", "el.play().catch(()=>{})"),
         ("кружок: не доехал — и молча", "   if(!data){stopTrack();announce('Не удалось воспроизвести видеосообщение');return}\n", "   if(!data){stopTrack();return}\n"),
         ("кружок: играет поверх записи", "   if(!file?.round||rec?.active()||host.isCallActive?.())return\n   const isWanted", "   if(!file?.round||host.isCallActive?.())return\n   const isWanted"),
         ("кружок: играет поверх звонка", "   if(!file?.round||rec?.active()||host.isCallActive?.())return\n   const isWanted", "   if(!file?.round||rec?.active())return\n   const isWanted"),
@@ -2917,6 +3032,16 @@ def порчи(тексты):
         ("знак записи: движений не просили, а он перетекает", " if(from===undefined||recCalm())return draw(to)\n", " if(from===undefined)return draw(to)\n"),
         ("знак записи: под пальцем набухает снова и снова", " if(button.classList.contains('recArming')===isOn)return\n", ""),
         ("знак записи: отпустили — садится рывком", "  button.animate([{scale:now,easing:", "  button.animate([{scale:1.37,easing:"),
+        # карточка человека
+        ("карточка: кружки — среди видео", "groups[m.file.round?'voice':keyOf[type(m.file)]||'files']", "groups[keyOf[type(m.file)]||'files']"),
+        ("карточка: кружок играет одним звуком", "playback[m.file.round?'orb':'audio'](rid,m,fraction)", "playback.audio(rid,m,fraction)"),
+        ("карточка: у кружка имя файла вместо имени", "isVoice=f.voice||f.round,title=", "isVoice=f.voice,title="),
+        ("карточка: у кружка нет места под кадр", "(f.round?' isFilm\" data-thumb=\"'+id:'')", "''"),
+        ("карточка: на айфоне кадр пуст", "           node.currentTime=.01\n", ""),
+        ("карточка: кружок без подписи роняет показ", "           if(time&&Number.isFinite(node.duration))time.textContent=", "           if(Number.isFinite(node.duration))time.textContent="),
+        ("кружок из карточки: нажали ещё раз — сначала", "   if(live?.mid!==m.id||live.rid!==rid)return playRound(rid,m)\n", "   return playRound(rid,m)\n"),
+        ("кружок из карточки: чужой чат с тем же номером", "   if(live?.mid!==m.id||live.rid!==rid)return playRound(rid,m)\n", "   if(live?.mid!==m.id)return playRound(rid,m)\n"),
+        ("кружок из карточки: потянули — а он встал", "   if(part===undefined)turnRound()\n   else film.currentTime=part*filmLong()\n", "   turnRound()\n"),
         # полоска плеера, складывание поиска, список
         ("полоска: скорость «1x» вместо «Обычная»", "(n===1?'Обычная':n+'x')", "(n+'x')"),
         ("полоска: длинное название теряет хвост", " let cut=letters.length-Math.min(12,letters.length>>1)\n", " let cut=letters.length\n"),
@@ -2968,10 +3093,13 @@ def порчи(тексты):
         ("очередь: запись любого размера", "   if(file)if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n", ""),
         ("запись приложения: уходит без файла", "state:file?'waiting':'making'", "state:'waiting'"),
         ("запись приложения: файл пришёл, а не ушёл", "   drainOutbox()\n }\n function uploaded(", "   }\n function uploaded("),
-        ("запись приложения: не сохранилась — молчит", "return announce('Не удалось сохранить запись')", "return"),
-        ("запись приложения: не сохранилась — висит", "   if(!file){forgetRecording(item);showOutbox()", "   if(!file){showOutbox()"),
+        ("запись приложения: не сохранилась — молчит", "return announce(isBig?'Запись должна быть до 10 МБ':'Не удалось сохранить запись')", "return"),
+        ("запись приложения: не сохранилась — висит", "   if(!file||isBig){forgetRecording(item);showOutbox()", "   if(!file||isBig){showOutbox()"),
         ("запись приложения: опоздавший файл всё равно уходит", "   if(outbox.get(item.key)!==item||destroyed)return\n", "   if(destroyed)return\n"),
         ("запись приложения: волна другая", "bars.map(v=>Math.max(2,Math.round(16*v**.62)))", "bars.map(v=>Math.max(2,Math.round(16*v)))"),
+        ("запись: одна камера, а кнопка мелькает", " flip.isFit=(penEyes??(matchMedia('(pointer:coarse)').matches?2:1))>1\n", ""),
+        ("запись: одна камера, а кнопка осталась", "   flip.fit(penEyes>1,isAwake)\n", ""),
+        ("запись: вспышка ушла и не вернулась", "key.isFit=yes;key.pop(yes&&isOn)", "key.isFit=yes;if(!yes)key.pop(false)"),
         ("запись: летит и при выключенном движении", "   sendOrigin=reduced()||document.hidden?null:", "   sendOrigin=document.hidden?null:"),
         ("крестик на кольце: загрузка идёт дальше", "       item.push?.stop?.()\n", ""),
         ("крестик на кольце: снимает и загруженную", "(a==='stopRecord'?item.remote||item.state", "(a==='stopRecord'?item.state"),

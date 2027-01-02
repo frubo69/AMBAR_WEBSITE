@@ -10,8 +10,8 @@
   Б. кривая поправки, граф ffmpeg и кодировщик: curve, meter, chain, AAC, levels, gated;
   В. настоящий приём (team_files._voice, _round) на записях, собранных тут же ffmpeg: тон с обертонами
      и шум, ничьей речи нет;
-  Г. страница: запрос микрофона, сборка WAV из кусков записи и столбики уровня — настоящим кодом
-     собранного модуля в node; сборка сходится с vendor/;
+  Г. страница: запрос микрофона, поток записи и сборка WAV из кусков — настоящим кодом собранного
+     модуля в node; сборка сходится с vendor/. Уровень и рисунок записи — в tools/test_team_ui.py;
   Е. пределы: крошечный файл с миллионами кадров не съедает память, кадров в кружке не больше, чем
      бывает, записи разбираются в своих двух потоках и по одной на человека;
   Д. порчи: каждая ломает одно правило. Испорченный файл лежит в своей папке и подменяет настоящий
@@ -44,6 +44,8 @@ import build_team_ui as B                                          # noqa: E402
 B.ROOT = Path(ROOT)
 B.SRC, B.OUT = B.ROOT / "team_ui", B.ROOT / "vendor" / "ambar-team.js"
 B.PKG = B.SRC / "pkg"
+if Path(os.environ.get("TEAM_TEST_BROKEN", "."), "pen.js").exists():       # испорчена запись страницы
+    B.PEN = Path(os.environ["TEAM_TEST_BROKEN"], "pen.js").read_text(encoding="utf-8")
 
 FAIL, ВСЕГО, ТИХО = [], [0], [False]
 ПОРЧЕНО = bool(os.environ.get("TEAM_TEST_BROKEN"))
@@ -378,6 +380,13 @@ def кадры(путь):
                           capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.strip()
 
 
+def опорные(путь):
+    """Секунды, на которых в картинке стоят опорные кадры."""
+    вывод = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0",
+                            str(путь)], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.split()
+    return [round(float(x.split(",")[0]), 1) for x in вывод if "K" in x.split(",")[1]]
+
+
 class Приём:
     """Одна запись через настоящий приём, в своей папке."""
     def __init__(self, имя, кружок=False):
@@ -505,6 +514,8 @@ def приём():
     чек("кружок WebM (VP8, Opus): переведён в MP4 с H.264 и AAC, звук сведён",
         lambda: (w.ошибка, (w.mime, w.name), потоки(w.out)[0], потоки(w.out)[1]["video"]["codec_name"],
                  потоки(w.out)[1]["audio"]["codec_name"], *w.сведён()), ("", ("video/mp4", "round.mp4"), "mov", "h264", "aac", True, True))
+    чек("опорный кадр в нём — раз в секунду: сменили скорость — ролик не прыгает", lambda: (len(опорные(w.src)) < 4, опорные(w.out)),
+        (True, [0.0, 1.0, 2.0, 3.0]))
     н = Приём("немой.mp4", True)
     чек("кружок без звука принят как есть по картинке", lambda: (н.ошибка, н.mime, sorted(потоки(н.out)[1]), кадры(н.out) == кадры(н.src)),
         ("", "video/mp4", ["video"], True))
@@ -548,8 +559,7 @@ def приём():
 
 
 # ── Г. страница ──────────────────────────────────────────────────────────────
-МИКРОФОН = ("getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:false},"
-            "video:video?camera:false})")
+МИКРОФОН = "const PEN_MIC={channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:false}\n"
 JS = r"""
 const made=[]
 class Offline{constructor(ch,len,rate){made.push([ch,len,rate]);this.sampleRate=rate}
@@ -557,10 +567,6 @@ class Offline{constructor(ch,len,rate){made.push([ch,len,rate]);this.sampleRate=
 const window={OfflineAudioContext:Offline,AudioContext:class{}}
 const URL={revokeObjectURL(){}}
 /*EXPORT*/
-function meterOnce(analyser,t,bytes){
-/*METER*/
-  return {peak,loud}
-}
 const tone=(sec,rate,amp)=>{const a=new Float32Array(Math.round(sec*rate));for(let i=0;i<a.length;i++)a[i]=amp*Math.sin(2*Math.PI*220*i/rate);return a}
 const part=(pcm,start,end,duration)=>({file:{size:pcm.length*4,arrayBuffer:async()=>pcm},start,end,duration})
 ;(async()=>{
@@ -577,14 +583,6 @@ const part=(pcm,start,end,duration)=>({file:{size:pcm.length*4,arrayBuffer:async
       channels:buf.readUInt16LE(22),rate:buf.readUInt32LE(24),bits:buf.readUInt16LE(34),samples:n,top,second,
       first:s(0),last:s(n-1),join:[s(31999),s(32000)],ramp:[Math.abs(s(40)),Math.abs(s(120))].map(v=>+(v/top).toFixed(2))}
   }catch(e){out.wav={error:String(e&&e.message||e)}}
-  try{
-    const fake=(amp,float)=>({fftSize:2048,
-      ...(float?{getFloatTimeDomainData(w){for(let i=0;i<w.length;i++)w[i]=amp*Math.SQRT2*Math.sin(i/3)}}:{}),
-      getByteTimeDomainData(b){for(let i=0;i<b.length;i++)b[i]=128+Math.round(127*amp*Math.SQRT2*Math.sin(i/3))}})
-    const run=(amps,float=true)=>{const t={},bytes=new Uint8Array(2048);return amps.map(a=>+meterOnce(fake(a,float),t,bytes).peak.toFixed(2))}
-    out.meter={quiet:run([.00316,.00316,.00316]),silence:run([.00001,.00001]),loud:run([.3,.3]),afterLoud:run([.3,.003,.3]),
-      steps:run([.001,.003,.01]),bytes:run([.05,.05,.2],false),bytesQuiet:run([.004,.004],false)}
-  }catch(e){out.meter={error:String(e&&e.message||e)}}
   console.log(JSON.stringify(out))
 })()
 """
@@ -603,28 +601,26 @@ def страница():
     except Exception as e:                                         # noqa: BLE001
         js, беда = "", f"{type(e).__name__}: {e}"[:200]
     eq("модуль собирается", беда, "")
-    eq("микрофон запрашивается без самоусиления, шумоподавления и эхоподавления — в одном месте", js.count(МИКРОФОН), 1)
+    eq("микрофон запрашивается без самоусиления, шумоподавления и эхоподавления — эти настройки в одном месте", js.count(МИКРОФОН), 1)
     eq("включённой обработки звука браузером в модуле нет нигде",
        (re.findall(r"(?:autoGainControl|noiseSuppression|echoCancellation)\s*:\s*(?!false\b)[\w!]+", js),
         [js.count(k + ":false") for k in ("autoGainControl", "noiseSuppression", "echoCancellation")]), ([], [1, 1, 1]))
-    eq("других запросов звука нет: второй запрос — только камера", (js.count(".getUserMedia("), js.count(".getUserMedia({audio:false,video:{")), (2, 1))
-    eq("поток записи: голос 128 кбит/с, кружок 64 и картинка 900",
-       (js.count("{mimeType,audioBitsPerSecond:video?64000:128000}"), js.count("settings.videoBitsPerSecond=900000"),
-        js.count("{audioBitsPerSecond:64000,videoBitsPerSecond:900000}")), (1, 1, 1))
-    eq("уровень на кнопке удержания — тот же замер, что у столбиков",
-       js.count("button.style.setProperty('--level',Math.min(1,.1+.9*loud).toFixed(2))"), 1)
+    eq("запись и просьба о доступе берут их, третий запрос — другая камера — звука не просит",
+       (js.count(".getUserMedia("), js.count(".getUserMedia({audio:PEN_MIC,video:round&&penLens('user')})"),
+        js.count(".getUserMedia({video:penLens(side)})")), (3, 2, 1))
+    eq("поток записи: голос 128 кбит/с, кружок 64 и картинка 900, у обрезанного кружка — тот же",
+       re.findall(r"(?:audio|video)BitsPerSecond:[^,})]+", js),
+       ["audioBitsPerSecond:round?64000:128000", "videoBitsPerSecond:900000", "audioBitsPerSecond:64000", "videoBitsPerSecond:900000"])
     out = {}
     try:
-        a = js.index("      let sum=0,rms\n")
-        код = JS.replace("/*EXPORT*/", _функция(js, "async function exportRecording(")).replace(
-            "/*METER*/", js[a:js.index("      t.peaks.push(peak)\n", a)])
+        код = JS.replace("/*EXPORT*/", _функция(js, "async function exportRecording("))
         with tempfile.TemporaryDirectory() as d:
             Path(d, "t.js").write_text(код, encoding="utf-8")
             r = subprocess.run(["node", str(Path(d, "t.js"))], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         out = json.loads(r.stdout.strip().splitlines()[-1])
     except Exception as e:                                         # noqa: BLE001
-        out = {"wav": {"error": f"{type(e).__name__}: {e}"[:200]}, "meter": {"error": "не запущено"}}
-    w, u = out.get("wav") or {}, out.get("meter") or {}
+        out = {"wav": {"error": f"{type(e).__name__}: {e}"[:200]}}
+    w = out.get("wav") or {}
     eq("обрезанная запись собирается в WAV: 32 кГц, один канал, 16 бит",
        (w.get("error"), w.get("name"), w.get("type"), w.get("made"), w.get("head"), w.get("pcm"), w.get("channels"), w.get("rate"),
         w.get("bits"), w.get("samples")), (None, "voice.wav", "audio/wav", [[1, 1, 32000]], "RIFFWAVEfmt ", 1, 1, 32000, 16, 64000))
@@ -633,12 +629,6 @@ def страница():
     eq("края кусков — плавно, 5 мс: на стыке и по концам ноль, без щелчка",
        (w.get("first"), w.get("last"), w.get("join"), [в(x, a, b) for x, (a, b) in zip(w.get("ramp") or [9, 9], ((0.1, 0.4), (0.6, 0.9)))]),
        (0, 0, [0, 0], [True, True]))
-    eq("столбики при записи живые и на тихой речи (−50 дБ), в тишине лежат",
-       (u.get("error"), u.get("quiet"), u.get("silence")), (None, [0.6, 0.6, 0.6], [0.1, 0.1]))
-    eq("рост столбиков меряется от самого громкого за запись", (u.get("loud"), u.get("afterLoud"), u.get("steps")),
-       ([0.85, 0.85], [0.85, 0.1, 0.85], [0.35, 0.59, 0.85]))
-    eq("старый вебвью без точного замера — тот же счёт по байтам, в тех же единицах",
-       (u.get("bytes"), u.get("bytesQuiet")), ([0.85, 0.85, 0.85], [0.72, 0.72]))
     if not ПОРЧЕНО:                                                # в прогоне порчи сборщик чужой — сверять его с vendor/ незачем
         eq("vendor/ambar-team.js — ровно эта сборка", B.OUT.read_text(encoding="utf-8") == js, True)
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_team_ui.py"), "--check"], capture_output=True, text=True)
@@ -748,8 +738,9 @@ def прогон(какие):
 
 # ── Д. порчи ─────────────────────────────────────────────────────────────────
 # (что сломано, файл, было, стало, в какой части ловится)
-С, Ф, СБ = "team_sound.py", "team_files.py", "tools/build_team_ui.py"
+С, Ф, СБ, П = "team_sound.py", "team_files.py", "tools/build_team_ui.py", "team_ui/pen.js"
 ПОРЧИ = [
+    ("опорные кадры — как придётся", Ф, ' "-force_key_frames", "expr:gte(t,n_forced)",', "", "В"),
     # расчёт
     ("цель — не −16", С, "TARGET = -16.0 ", "TARGET = -23.0 ", "А"),
     ("тихую первую фразу поднимаем как любую", С, "g = min(g, room if len(mine) >= LONG and env[i] - hush >= SNR_OK else base)", "g = min(g, base)", "А"),
@@ -844,24 +835,19 @@ def прогон(какие):
     ("кружок кодируем старым звуком", Ф, "\"-map\", \"0:v:0\", \"-map\", \"[snd]\",\n                  *picture, *team_sound.AAC, *tail, str(out)], 90)",
      "\"-map\", \"0:v:0\", \"-map\", \"0:a:0\",\n                  *picture, *team_sound.AAC, *tail, str(out)], 90)", "В"),
     # страница
-    ("браузер снова усиливает микрофон", СБ, "         \"autoGainControl:false},video:video?camera:false})\", 1),", "         \"autoGainControl:true},video:video?camera:false})\", 1),", "Г"),
-    ("браузер снова давит шум", СБ, "echoCancellation:false,noiseSuppression:false,\"\n", "echoCancellation:false,noiseSuppression:true,\"\n", "Г"),
-    ("браузер снова давит эхо", СБ, "echoCancellation:false,noiseSuppression:false,\"\n", "echoCancellation:true,noiseSuppression:false,\"\n", "Г"),
-    ("запрос микрофона — как в пакете", СБ, "        (\"record.mic\", \"getUserMedia({audio:{channelCount:1},video:video?camera:false})\",\n"
-     "         \"getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,\"\n"
-     "         \"autoGainControl:false},video:video?camera:false})\", 1),\n", "", "Г"),
-    ("голос пишем на 56 кбит/с", СБ, "\"{mimeType,audioBitsPerSecond:video?64000:128000}\", 1),", "\"{mimeType,audioBitsPerSecond:56000}\", 1),", "Г"),
+    ("браузер снова усиливает микрофон", П, "noiseSuppression:false,autoGainControl:false}", "noiseSuppression:false,autoGainControl:true}", "Г"),
+    ("браузер снова давит шум", П, "noiseSuppression:false", "noiseSuppression:true", "Г"),
+    ("браузер снова давит эхо", П, "echoCancellation:false", "echoCancellation:true", "Г"),
+    ("микрофон для записи — как решит браузер", П, "stream=await navigator.mediaDevices.getUserMedia({audio:PEN_MIC,", "stream=await navigator.mediaDevices.getUserMedia({audio:true,", "Г"),
+    ("о доступе просим с другими настройками", П, "penDrop(await navigator.mediaDevices.getUserMedia({audio:PEN_MIC,", "penDrop(await navigator.mediaDevices.getUserMedia({audio:true,", "Г"),
+    ("другая камера просит и звук", П, "getUserMedia({video:penLens(side)})", "getUserMedia({audio:PEN_MIC,video:penLens(side)})", "Г"),
+    ("голос пишем на 56 кбит/с", П, "audioBitsPerSecond:round?64000:128000", "audioBitsPerSecond:56000", "Г"),
+    ("обрезанный кружок — другим потоком", СБ, "         \"{audioBitsPerSecond:64000,videoBitsPerSecond:900000}\", 1),", "         \"{audioBitsPerSecond:56000,videoBitsPerSecond:900000}\", 1),", "Г"),
     ("запись после обрезки — 24 кГц", СБ, "    ctx=video?new Realtime():new Offline(1,1,32000)\n", "    ctx=video?new Realtime():new Offline(1,1,24000)\n", "Г"),
     ("края кусков — со щелчком", СБ, "        samples[offset+i]*=i/edge\n        samples[offset+piece.length-1-i]*=i/edge\n", "", "Г"),
     ("начало куска — со щелчком", СБ, "        samples[offset+i]*=i/edge\n", "", "Г"),
     ("края кусков — в один отсчёт", СБ, "edge=Math.min(Math.round(rate*.005),piece.length>>1)", "edge=Math.min(1,piece.length>>1)", "Г"),
     ("тихая запись уходит в WAV как есть", СБ, "      const gain=top>0?Math.min(1000,.9/top):1\n", "      const gain=1\n", "Г"),
-    ("столбики меряются от полной шкалы", СБ, "      t.top=Math.max(rms,(t.top||0)*.995,.01)\n", "      t.top=1\n", "Г"),
-    ("самое громкое за запись не помним", СБ, "      t.top=Math.max(rms,(t.top||0)*.995,.01)\n", "      t.top=Math.max(rms,.01)\n", "Г"),
-    ("столбики по-старому: от восьми бит", СБ, "      const peak=.1+.75*loud\n\"\"\", 1),", "      const peak=Math.min(1,.1+rms/58)\n\"\"\", 1),", "Г"),
-    ("старый вебвью меряет в чужих единицах", СБ, "        rms=Math.sqrt(sum/bytes.length)/128\n", "        rms=Math.sqrt(sum/bytes.length)\n", "Г"),
-    ("уровень на кнопке — по старому замеру", СБ, "         \"button.style.setProperty('--level',Math.min(1,.1+.9*loud).toFixed(2))\", 1),",
-     "         \"button.style.setProperty('--level',Math.min(1,.1+rms/18).toFixed(2))\", 1),", "Г"),
 ]
 РАЗОМ = 6
 
@@ -873,6 +859,9 @@ def _заготовка(п) -> tuple:
     if src.count(было) != 1:
         return "", f"образец встречается {src.count(было)} раз: {было[:70]!r}"
     src = src.replace(было, стало)
+    if файл.endswith(".js"):
+        r = subprocess.run(["node", "--check", "-"], input=src, capture_output=True, text=True)
+        return ("", "не разбирается: " + r.stderr.strip()[-200:]) if r.returncode else (src, "")
     try:
         compile(src, файл, "exec")
     except SyntaxError as e:

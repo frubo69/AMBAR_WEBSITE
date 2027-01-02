@@ -253,6 +253,11 @@
    track=isMine?{room:item.room,id:item.id,audio:item.media,isOn:(!item.media.paused||!!item.starts)&&!item.media.ended}:null
    updatePlay();syncRound()
  }
+ // Страницу свернули, экран погас: голосовое и музыка звучат дальше, кружок и видео ждут на своём месте.
+ function restTrack(){
+   const media=playback?.current()?.media
+   if(media?.matches('video'))media.pause()
+ }
  // Дослушали — следующее голосовое или кружок этого чата идёт само.
  function playNext({room:rid,id:mid,file}){
    const r=db.rooms.find(r=>r.id===rid),m=r&&(file.voice||file.round)&&messages(r).find(m=>m.id>mid&&!m.deleted&&(m.file?.voice||m.file?.round))

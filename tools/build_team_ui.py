@@ -35,12 +35,14 @@ OUT = ROOT / "vendor" / "ambar-team.js"
 JS = ["playback", "presence", "gestures", "row-actions", "account", "invites", "shared", "theme-picker",
       "profile", "group-profile", "tab-lens", "hub", "record", "folders", "folder-editor", "inbox-tools",
       "thread-search", "inbox-search", "call-profile", "chat"]
-CSS = ["theme", "playback", "record", "actions", "reply", "hub", "row-actions", "account", "invites", "shared",
+CSS = ["theme", "playback", "actions", "reply", "hub", "row-actions", "account", "invites", "shared",
        "profile", "group-profile", "patterns", "theme-picker", "inbox", "inbox-tools", "thread-search", "inbox-search",
        "call-profile", "tab-lens", "folders", "folder-editor"]
+# Запись голосового и кружка — наша (pen.js, pen.css), а из пакета берём только сборку обрезанного: всё от этой строки и ниже.
+FROM = {"record": "// Physical export for edited takes\n"}
 
 # Наши стили — после пакетных, обвязка последней.
-OURS = ["menu", "react", "pins", "ask", "paper", "deck", "host", "voice", "round", "foot", "ref", "list", "pick", "tall", "fold", "reel", "relay", "note"]
+OURS = ["menu", "react", "pins", "ask", "paper", "deck", "pen", "host", "voice", "round", "foot", "ref", "list", "pick", "tall", "fold", "reel", "relay", "note"]
 
 HEAD = ("/* AMBAR · раздел «Контакты · Звонки · Чаты» для STAR, оператора и водителя.\n"
         "   Собрано tools/build_team_ui.py из team_ui/pkg (пакет AMBAR-Team-Messenger, как прислан)\n"
@@ -232,6 +234,8 @@ CUT = {
         ("chat.cut-menu", " function palette(mid,initial){\n", "\n async function refresh(force=false,restoreCount=0){\n", MENU + MOODS),
     ],
 }
+# Запись голосового и кружка в браузере и кнопка записи вообще.
+PEN = (SRC / "pen.js").read_text(encoding="utf-8")
 
 # файл → [(имя замены, что стоит в пакете, что ставим, сколько раз)]
 #
@@ -302,6 +306,12 @@ SWAPS = {
     ],
     # Один удар в тот миг, когда палец перешёл порог, и слабее — когда вернулся; само действие потом молчит.
     "gestures": [
+        # В приложении ленту под пальцем останавливает оно само (ChatTouch.swift). В браузере это делает страница: взялись за
+        # сообщение, строку или край — этим касанием лента больше не листается.
+        ("gestures.hold-feed", " listen(window,'pointermove',move,{passive:true})\n",
+         " listen(window,'pointermove',move,{passive:true})\n"
+         " const isHeld=e=>drag?.mode?drag.mode!=='ignore':root.querySelector('.msgMenu')&&!e.target.closest('.msgMenu')\n"
+         " if(!SLIDE?.isOn)listen(root,'touchmove',e=>{if(e.cancelable&&isHeld(e))e.preventDefault()},{passive:false})\n", 1),
         # Список чатов теперь прокручивается вместе с поиском и вкладками (reel.js); папки листают только по строкам.
         ("gestures.reel-shelf", "   const shelf=el.closest('.inbox>.invShelf')\n", "   const shelf=el.closest('.reel>.invShelf')\n", 1),
         ("gestures.reel", "scroll=shelf?shelf.parentElement.querySelector('.rows'):el.closest('.scroll'),", "scroll=el.closest('.scroll'),", 1),
@@ -443,7 +453,7 @@ SWAPS = {
          "     if(!skipBy(1)&&!next(active))stop()\n"
          "     spare=null\n"
          "   }\n", 1),
-        ("play.hooks", ",jump,finished,queue}){\n", ",jump,finished,began,next,queue}){\n", 1),
+        ("play.hooks", ",jump,finished,queue}){\n", ",jump,finished,began,next,wake,orb,queue}){\n", 1),
         ("play.starts-off", "   try{await active.media.play()}catch(e){if(e.name!=='AbortError')error(active)}\n",
          "   try{await active.media.play()}catch(e){if(e.name!=='AbortError')error(active)}\n"
          "   if(active.starts){active.starts=false;if(active===item)draw()}\n", 1),
@@ -473,7 +483,7 @@ SWAPS = {
          " }\n"
          " async function audio(room,m,fraction){\n", 1),
         ("play.keep-video", "   if(item?.media===media)return\n   stop()\n", "   if(item?.media===media)return\n   stop(!bar.hidden)\n", 1),
-        ("play.out", " return {stop,cycle,audio,video,", " return {stop,cycle,audio,video,expect,", 1),
+        ("play.out", " return {stop,cycle,audio,video,", " return {stop,cycle,audio,video,expect,orb,", 1),
         ("play.keep-fail", "     if(key===generation)announce('Не удалось загрузить аудио')\n",
          "     if(key===generation){stop();announce('Не удалось загрузить аудио')}\n", 1),
         ("play.turn", " info.onclick=()=>{if(item)jump(item.room,item.id)}\n",
@@ -498,6 +508,7 @@ SWAPS = {
          "   bar.classList.remove('playing');progress.style.transform='scaleX(0)';progress.offsetWidth\n"
          "   revealBar()\n   draw()\n   return active\n", 1),
         ("play.wake", "   const key=generation\n   let data\n   try{data=await service.blob(m.file)}catch{\n",
+         "   if(!spare&&m.file.voice)wake()\n"
          "   const key=generation,woken=spare||wakePlayer()\n   let data\n"
          "   try{data=await service.blob(m.file)}catch{\n     woken.pause()\n", 1),
         ("play.wake-use", "   const media=new Audio(typeof data==='string'?data:URL.createObjectURL(data))\n"
@@ -532,6 +543,12 @@ SWAPS = {
          "const html=list.length?selected==='media'?list.map(draw).join(''):paperMonths(list,draw,x=>(x.m||x).ts):", 1),
         ("shared.rows-save", "   if(act==='save')return save(m)\n", "   if(act==='save')return control.matches('.paperRow')?fetching(control,()=>save(m)):save(m)\n", 1),
         ("shared.rows-words", "     $('.shTranscript',control.closest('.shClip')).hidden=!expanded\n", "     unroll(control,expanded)\n", 1),
+        # Кружки — среди голосовых, как в телеграме: нажали — играет маленьким поверх карточки.
+        ("shared.orbs", "     if(m.file)groups[keyOf[type(m.file)]||'files'].push(m)\n", "     if(m.file)groups[m.file.round?'voice':keyOf[type(m.file)]||'files'].push(m)\n", 1),
+        ("shared.orbs-play", "   if(!dead&&rid)await playback.audio(rid,m,fraction)\n", "   if(!dead&&rid)await playback[m.file.round?'orb':'audio'](rid,m,fraction)\n", 1),
+        # Айфон не рисует у ролика первый кадр, пока его не сдвинули с начала.
+        ("shared.frame-time", "node.onloadedmetadata=()=>{if(valid()&&Number.isFinite(node.duration))$('small',cell).textContent=stamp(node.duration)}",
+         "node.onloadedmetadata=()=>{\n           if(!valid())return\n           const time=$('small',cell)\n           if(time&&Number.isFinite(node.duration))time.textContent=stamp(node.duration)\n           node.currentTime=.01\n         }", 1),
         ("shared.rows-back", " return {update,destroy,pause,closePreview}\n",
          " return {update,destroy,pause,closePreview(){if(!held?.isOpen)return closePreview();held.shut();return true}}\n", 1),
     ],
@@ -704,59 +721,9 @@ SWAPS = {
         # Приложение на телефоне решает, показывать ли уведомление: ему говорят, что сейчас на экране.
         ("hub.view", "   if(glide)glideSection(from,prev<i?1:-1)\n", "   if(glide)glideSection(prev<i?1:-1)\n   host.onView?.()\n", 1),
     ],
-    # Запись. Микрофон отдаёт звук как есть: браузер его не усиливает, не давит шум и не трогает громкость
-    # микрофона в системе — усиление браузера включалось посреди записи, и первая фраза выходила на 20 дБ тише
-    # остальных (владелец, 31 дек 2026: «ужаснейшее со звуком»). Громкость выравнивает сервер (team_sound).
     "record": [
-        # Отключённая кнопка (идёт разговор) в новых вебвью всё равно получает касание — запись бы началась.
-        ("record.disabled", "if(!e.isPrimary||e.button!==0||pointer)return\n    ignoreClick=false\n",
-         "if(!e.isPrimary||e.button!==0||pointer||button.disabled)return\n    if(app){app.press();return}\n    ignoreClick=false\n", 1),
-        # На айфоне записывает приложение (adapter.js, recorderOf): от страницы — кнопка, её вид, корзина и отправка.
-        ("record.app", "haptic=()=>{},icon,onMode=()=>{}}){", "haptic=()=>{},icon,onMode=()=>{},native,choice}){", 1),
-        # Микрофон или камера — у каждого чата своё, и выбор переживает уход из чата (letters.js, choiceOf).
-        ("record.mode", "destroyed=false, round=false\n", "destroyed=false, round=!!choice?.get()\n", 1),
-        ("record.app-wire", "  window.addEventListener('pagehide',reset,options)\n",
-         "  window.addEventListener('pagehide',reset,options)\n"
-         "  const app=native?.({button,host,video:()=>round,toggle:toggleMode,bin:playBin,onReady,onMode})\n", 1),
-        ("record.app-keys", "    if(!activation(e))return\n", "    if(!activation(e)||app)return\n", 1),
-        ("record.app-click", "    if(e.detail&&ignoreClick){ignoreClick=false;return}\n",
-         "    if(app){app.click();return}\n    if(e.detail&&ignoreClick){ignoreClick=false;return}\n", 1),
-        ("record.app-hidden", "    if(!document.hidden)return\n    stopBin()\n", "    if(!document.hidden||app)return\n    stopBin()\n", 1),
-        # Свернули приложение или позвонили — запись не пропадает: приложение само ставит её на паузу.
-        ("record.app-active", "    active:()=>!!current||!!pointer,\n    cancel:reset,\n",
-         "    active:()=>!!current||!!pointer||!!app?.active(),\n    cancel:()=>app?app.cancel():reset(),\n    rest:app&&(()=>{}),\n", 1),
-        ("record.app-end", "      stopBin()\n      destroyed=true\n", "      stopBin()\n      app?.destroy()\n      destroyed=true\n", 1),
-        ("record.mic", "getUserMedia({audio:{channelCount:1},video:video?camera:false})",
-         "getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,"
-         "autoGainControl:false},video:video?camera:false})", 1),
-        # Столбики уровня: без усиления браузера речь может идти на −50 дБ, а прежний замер (8 бит) ниже −42
-        # видел ноль — запись шла, а столбики стояли. Теперь рост меряется от самого громкого за запись.
-        ("record.meter", """      analyser.getByteTimeDomainData(bytes)
-      let sum=0
-      for(const sample of bytes)sum+=(sample-128)**2
-      const rms=Math.sqrt(sum/bytes.length)
-      const peak=Math.min(1,.1+rms/58)
-""", """      let sum=0,rms
-      if(analyser.getFloatTimeDomainData){
-        const wave=t.wave||(t.wave=new Float32Array(analyser.fftSize))
-        analyser.getFloatTimeDomainData(wave)
-        for(const sample of wave)sum+=sample*sample
-        rms=Math.sqrt(sum/wave.length)
-      }else{
-        analyser.getByteTimeDomainData(bytes)
-        for(const sample of bytes)sum+=(sample-128)**2
-        rms=Math.sqrt(sum/bytes.length)/128
-      }
-      t.top=Math.max(rms,(t.top||0)*.995,.01)
-      const loud=Math.max(0,1+Math.log10(Math.max(rms,1e-6)/t.top)*20/30)
-      const peak=.1+.75*loud
-""", 1),
-        ("record.meter-hold", "button.style.setProperty('--level',Math.min(1,.1+rms/18).toFixed(2))",
-         "button.style.setProperty('--level',Math.min(1,.1+.9*loud).toFixed(2))", 1),
-        # Голос — 128 кбит/с, как раньше. Кружок целиком обязан уложиться в десять мегабайт (предел
-        # nginx): минута при 0,9 Мбит/с картинки и 64 кбит/с звука — около семи.
-        ("record.rate", "{mimeType,audioBitsPerSecond:56000}", "{mimeType,audioBitsPerSecond:video?64000:128000}", 1),
-        ("record.rate-video", "settings.videoBitsPerSecond=1200000", "settings.videoBitsPerSecond=900000", 1),
+        # Кружок целиком обязан уложиться в десять мегабайт (предел nginx): минута при 0,9 Мбит/с картинки и 64 кбит/с звука —
+        # около семи.
         ("record.rate-export", "{audioBitsPerSecond:56000,videoBitsPerSecond:1200000}",
          "{audioBitsPerSecond:64000,videoBitsPerSecond:900000}", 1),
         # Обрезанная или дописанная запись уходит в WAV. 32 кГц вместо 24: полоса речи целиком, две минуты —
@@ -787,35 +754,8 @@ SWAPS = {
       if(gain!==1)for(let i=0;i<samples.length;i++)samples[i]*=gain
       const file=wav(samples,rate)
 """, 1),
-        ("record.size-send", "file.size>20*1024*1024)throw Error('size')", "file.size>10*1024*1024)throw Error('size')", 1),
-        ("record.size-take", "file.size>20*1024*1024){fail(t,'Видео больше 20 МБ. Запишите более короткий ролик.')",
-         "file.size>10*1024*1024){fail(t,'Видео больше 10 МБ. Запишите более короткий ролик.')", 1),
         ("record.size-export", "const maxBytes=20*1024*1024", "const maxBytes=10*1024*1024", 1),
         ("record.size-export-say", "Видео больше 20 МБ. Сократите запись.", "Видео больше 10 МБ. Сократите запись.", 1),
-        ("record.none", "Микрофон недоступен. Откройте в браузере по HTTPS или прикрепите аудиофайл.",
-         "Микрофон недоступен. Прикрепите аудиофайл.", 1),
-        ("record.none-camera", "Камера недоступна. Откройте приложение по HTTPS.", "Камера недоступна.", 1),
-        # Удар о начале записи — до того, как откроется микрофон: пока он пишет, телефон отклик глушит.
-        # Микрофон и камера — один рисунок, который перетекает из одного в другой (kind.js); такой же в круге записи у приложения.
-        ("record.kind-icon", """  const circle='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.8" stroke="none" fill="currentColor"/></svg>'
-""", "  const circle=recSign(1)\n", 1),
-        ("record.kind-idle", "      button.innerHTML=round?circle:base\n", "      turnSign(button,round)\n", 1),
-        ("record.feel-kind", "    round=!round\n    buttonMode('idle')\n    button.firstElementChild?.classList.add('recSwitch')\n    haptic()\n",
-         "    round=!round\n    choice?.set(round)\n    buttonMode('idle')\n    haptic('light')\n", 1),
-        ("record.arm", "button.classList.add('recArming')", "armKey(button,true)", 1),
-        ("record.disarm", "button.classList.remove('recArming')", "armKey(button,false)", 2),
-        ("record.feel-mode", "    onMode(value,t.video)\n    haptic()\n",
-         "    onMode(value,t.video)\n"
-         "    const feel={requesting:'medium',preview:'light',exporting:'light'}[value]\n"
-         "    if(feel)haptic(feel)\n", 1),
-        ("record.feel-cancel", "    release(t)\n    haptic()\n", "    release(t)\n    haptic('warning')\n", 1),
-        ("record.feel-camera", "      original.onended=null\n      haptic()\n", "      original.onended=null\n      haptic('light')\n", 1),
-        ("record.feel-send", "    reset()\n    haptic()\n    const duration=Number(seconds.toFixed(2))\n",
-         "    reset()\n    if(!t.busy)haptic('light')\n    const duration=Number(seconds.toFixed(2))\n", 1),
-        ("record.feel-pause", "    onMode(resume?'recording':'paused',t.video)\n    haptic()\n",
-         "    onMode(resume?'recording':'paused',t.video)\n    haptic('light')\n", 1),
-        ("record.feel-lock", "      $('.recTrash').setAttribute('aria-label','Отменить запись')\n      haptic()\n",
-         "      $('.recTrash').setAttribute('aria-label','Отменить запись')\n      if(pointer?.locked)haptic('rigid')\n", 1),
     ],
     "folders": [
         ("folders.focus", *FOCUS, 2),
@@ -985,11 +925,18 @@ SWAPS = {
         # Ответ сразу поднимает клавиатуру, как в телеграме.
         ("chat.reply-keys", "renderRef();remember();$('.entry').focus({preventScroll:true})\n",
          "renderRef();remember();host.askKeys?.();$('.entry').focus({preventScroll:true})\n", 1),
-        # Записывает приложение (adapter.js, recorderOf); звонок и свёрнутое приложение ставят его запись на паузу.
+        # Записывают pen.js и приложение (adapter.js, recorderOf); звонок и свёрнутая страница ставят запись на паузу.
         ("chat.record-app", "haptic,icon,onReady:queueRecording,", "haptic,icon,native:host.recorder,choice:choiceOf(id),onReady:queueRecording,", 1),
-        ("chat.record-call", "if(active&&rec?.active())rec.cancel()", "if(active&&rec?.active())(rec.rest||rec.cancel)()", 1),
+        ("chat.record-place", """     $('.compose')?.classList.toggle('recording',is&&mode!=='discarding')
+     if($('.recordArea'))$('.recordArea').hidden=!is
+""", "", 1),
+        ("chat.record-area", '<div class="recordArea" hidden></div>', '<div class="recordArea"></div>', 1),
+        ("chat.record-call", "if(active&&rec?.active())rec.cancel()", "if(active&&rec?.active())rec.rest()", 1),
         ("chat.record-hidden", "else {if(rec?.active())rec.cancel();profile.pause();stopTrack()}",
-         "else {if(rec?.active())(rec.rest||rec.cancel)();profile.pause();stopTrack()}", 1),
+         "else {if(rec?.active())rec.rest();profile.pause();restTrack()}", 1),
+        ("chat.play-hidden", "     if(destroyed||root.inert||document.hidden||rec?.active()||host.isCallActive?.())return false\n",
+         "     if(destroyed||root.inert||rec?.active()||host.isCallActive?.())return false\n"
+         "     if(document.hidden&&type(m?.file||playback.current()?.file)==='video')return false\n", 1),
         ("chat.focus", *FOCUS, 4),
         # Лента стоит и под шапкой, и под полем (adapter.js, stretch): высоту низа мерим сразу, а «что видно» — без закрытого.
         # Стрелка вниз и цитата не перескакивают, а едут: сам код — team_ui/letters.js, travel.
@@ -1262,6 +1209,8 @@ SWAPS = {
          "      file,seconds,state:file?'waiting':'making',url:round&&file?URL.createObjectURL(file):null,\n"
          "      ts:Math.max(Date.now(),room().messages.at(-1)?.ts||0),ready:done=>recordReady(item,done)}\n"
          "   item.look=round?roundLook(item.key,file,seconds,sketch||origin?.image?.toDataURL('image/jpeg',.8)):voiceLook(item.key,file,seconds,sketch)\n", 1),
+        # Отправку отменили — кружок, который браузер ещё собирает, дальше не собирают.
+        ("chat.voice-quit", " function forgetRecording(item){\n", " function forgetRecording(item){\n   item.quit?.()\n", 1),
         ("chat.voice-feed", "   const feed=$('.feed'),anchor=feed.lastElementChild\n   const oldBottom=anchor?.getBoundingClientRect().bottom\n   reply=null;remember()",
          "   const feed=$('.feed')\n   reply=null;remember()", 1),
         ("chat.voice-arrive", """   updateOutbox();bottom()
@@ -1304,6 +1253,7 @@ SWAPS = {
         ("chat.fold-ref", "  const follow=gap()<48,start=space.offsetHeight\n", "  const follow=gap()<48,start=space.offsetHeight,fold=foldField(2,row)\n", 1),
         ("chat.fold-ref-end", "  const end=space.offsetHeight\n  if(start!==end){\n    const anim=",
          "  const end=space.offsetHeight,led=start!==end&&fold?.(follow)\n  if(start!==end&&!led){\n    const anim=", 1),
+        ("chat.fold-ref-caret", "    if(anim&&follow){\n", "    if(anim)anim.finished.then(seatCaret,()=>{})\n    else requestAnimationFrame(seatCaret)\n    if(anim&&follow){\n", 1),
         ("chat.fold-ref-show", "  if(html)motion(row,[{opacity:.15,", "  if(html&&!led)motion(row,[{opacity:.15,", 1),
         ("chat.fold-text", "  const down=gap()<48\n  const have=", "  const down=gap()<48,fold=foldField(3)\n  const have=", 1),
         ("chat.fold-text-end", "  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){",
@@ -1327,7 +1277,7 @@ SWAPS = {
         ("chat.play-over", "      if(playingRound&&$('video',playingRound)===prev.media)resetRound()\n      if(track?.audio===prev.media)updatePlay()\n    }\n",
          "      if(prev.media===film)roundOver()\n    },\n"
          "    began(item){hear(item.room,item.id)},\n"
-         "    next:playNext\n", 1),
+         "    next:playNext,wake:wakeFilm,orb:tapRound\n", 1),
         ("chat.play-follow", "    track=item?.file.voice?{room:item.room,id:item.id,audio:item.media}:null\n"
          "    if(track){rate=track.audio.playbackRate;updatePlay()}\n"
          "    if(playingRound?.isConnected)updateRound(playingRound)\n",
@@ -1500,6 +1450,8 @@ def cut(src: str, name: str, start: str, end: str, put: str) -> str:
 
 
 def patch(name: str, src: str) -> str:
+    if name in FROM:
+        src = src[src.index(FROM[name]):]
     for title, start, end, put in CUT.get(name, []):
         src = cut(src, title, start, end, put)
     for title, old, new, times in SWAPS.get(name, []):
@@ -1525,7 +1477,7 @@ def sections() -> dict:
 def build() -> str:
     check_manifest()
     part = sections()
-    body = "\n".join([part["before"], GLIDE, UNFOLD, EMOJI, OWN, BURST, PAPER, DECK, DUST, FOLD, REEL, KIND] + [patch(n, _read(PKG / f"{n}.js")) for n in JS] + [part["after"]])
+    body = "\n".join([part["before"], GLIDE, UNFOLD, EMOJI, OWN, BURST, PAPER, DECK, DUST, FOLD, REEL, KIND, PEN] + [patch(n, _read(PKG / f"{n}.js")) for n in JS] + [part["after"]])
     for left in LEFT_JS:
         if left in body.replace("SHADOW?SHADOW.activeElement:document.activeElement", ""):
             raise BuildError(f"в сборке осталось: {left}")

@@ -293,6 +293,14 @@ final class SeekField: UIView {
 
 /// Поле подписи. Растёт вместе с текстом, но не выше пяти строк.
 final class NoteField: UIView, UITextViewDelegate {
+    /// Курсор в последней строке — поле показывает и отступ под ней, а не прижимает строку к краю стекла.
+    private final class Words: UITextView {
+        override func scrollRectToVisible(_ rect: CGRect, animated: Bool) {
+            let end = contentSize.height
+            super.scrollRectToVisible(rect.maxY > end - textContainerInset.bottom - 2 ? CGRect(x: rect.minX, y: end - 1, width: 1, height: 1) : rect, animated: animated)
+        }
+    }
+
     /// Поле под снимком — само по себе, слова в нём посередине, пока не тронули. В карточке стекло общее с вкладками,
     /// слова сразу слева, а справа внутри стоит «Отправить».
     struct Kind {
@@ -301,7 +309,7 @@ final class NoteField: UIView, UITextViewDelegate {
         static let card = Kind(low: 40, left: 13, room: 46, isBare: true)
     }
 
-    let text = UITextView()
+    let text: UITextView = Words()
     var onGrow: () -> Void = {}
     var onFocus: (Bool) -> Void = { _ in }
     private let kind: Kind, hint = UILabel()

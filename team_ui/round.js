@@ -124,11 +124,24 @@
  }
 
  // ── включить и остановить ──
+ // Браузер даёт звук только тому, что завели прямо в касании, приложение — любому. Кружок заводим и вместе с голосовым: следом
+ // он пойдёт сам.
+ function wakeFilm(){
+   if(SLIDE)return
+   const el=filmOf()
+   if(live||el.src)return
+   el.muted=false;el.src=HUSH
+   el.play().catch(()=>{if(el.src===HUSH)el.removeAttribute('src')})
+ }
  async function toggleRound(note){
    const m=msg(note.dataset.note)
-   if(!m?.file?.round)return
-   if(live?.mid===m.id&&live.rid===id)return turnRound()
-   await playRound(id,m)
+   if(m?.file?.round)await tapRound(id,m)
+ }
+ // Нажали в чате или в карточке человека — играет или встал; потянули место в записи — оттуда.
+ async function tapRound(rid,m,part){
+   if(live?.mid!==m.id||live.rid!==rid)return playRound(rid,m)
+   if(part===undefined)turnRound()
+   else film.currentTime=part*filmLong()
  }
  function turnRound(){
    if(!film.paused){film.pause();return}
@@ -140,8 +153,7 @@
    if(!file?.round||rec?.active()||host.isCallActive?.())return
    const isWanted=playback.expect(rid,m),el=filmOf(),load=service.blob(file)
    el.muted=false;el.loop=false
-   // Браузер даёт звук только тому, что завели прямо в касании. Приложение — любому.
-   if(!SLIDE&&!isNext){el.src=HUSH;el.play().catch(()=>{})}
+   if(!isNext)wakeFilm()
    let data
    try{data=await load}catch{}
    if(destroyed||!isWanted())return

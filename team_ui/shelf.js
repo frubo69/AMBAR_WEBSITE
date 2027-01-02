@@ -14,10 +14,10 @@
      action('link:'+m.id,'К сообщению со ссылкой · '+host,html,'paperRow isLink')
  }
  function soundRow(m){
-   const f=m.file,id=m.id,isVoice=type(f)==='voice',title=isVoice?isMe?.(m.author)?'Вы':authorName(m.author)||'Голосовое':f.name
+   const f=m.file,id=m.id,isVoice=f.voice||f.round,title=isVoice?isMe?.(m.author)?'Вы':authorName(m.author)||'Голосовое':f.name
    const text=isVoice&&f.transcript,isShown=opened.has(id)
    return '<div class="paperSound'+(text?' hasWords':'')+'" data-aid="'+id+'">'+
-     action('play:'+id,'Воспроизвести · '+title,'<i class="docIcon play" aria-hidden="true"></i>'+
+     action('play:'+id,'Воспроизвести · '+title,'<i class="docIcon play'+(f.round?' isFilm" data-thumb="'+id:'')+'" aria-hidden="true"></i>'+
        paperInfo('<b class="paperName">'+esc(title)+'</b>','<span class="paperTime">'+playsFor(m)+'</span><span class="paperRest"> • '+
          esc(isVoice?paperDate(m.ts):paperWeight(f.size,bytes))+'</span>'),'paperRow','aria-pressed="false"')+
      '<input type="range" min="0" max="1000" value="0" data-shared="seek:'+id+'" aria-label="Перемотка">'+

@@ -308,7 +308,8 @@
  function showOutbox(){updateOutbox();paint();refreshList()}
  function recordReady(item,file){
    if(outbox.get(item.key)!==item||destroyed)return
-   if(!file){forgetRecording(item);showOutbox();haptic('error');return announce('Не удалось сохранить запись')}
+   const isBig=file?.size>10*1024*1024
+   if(!file||isBig){forgetRecording(item);showOutbox();haptic('error');return announce(isBig?'Запись должна быть до 10 МБ':'Не удалось сохранить запись')}
    item.file=file;item.state='waiting'
    if(item.round){item.url=URL.createObjectURL(file);showFilm(item)}
    drainOutbox()
@@ -349,28 +350,21 @@
    }
    return true
  }
- // Палец отпустили — пузырь выезжает снизу вместе с лентой, а кнопка летит в него из круга записи: кривые и время — телеграма.
+ // Палец отпустили — пузырь выезжает снизу вместе с лентой, а круг записи летит в него и становится его кнопкой (fly в pen.js и в
+ // приложении): кривые и время — телеграма. from получает, куда лететь и во что превратиться.
  const flyTime=300,flyX='cubic-bezier(.23,1,.32,1)',flyY='cubic-bezier(.19919,.01064,.27921,.91025)'
  function sendVoice(feed,line,from,offset){
    if($('.roundNote',line))return sendRound(feed,line,from)
-   const pane=feed.parentElement,frame=pane.getBoundingClientRect(),key=$('.play',line),to=key?.getBoundingClientRect()
-   if(!to?.width||!frame.width)return false
-   const k=pane.offsetWidth/frame.width,look=getComputedStyle(key),copy=key.cloneNode(true),{rect}=from
+   const key=$('.play',line),to=key?.getBoundingClientRect()
+   if(!to?.width)return false
    const rise=(Math.abs(offset)>1?offset:line.offsetHeight+8)
    const moves=[motion(line,[{translate:'0 '+rise+'px'},{translate:'0 0'}],flyTime,{easing:flyY,id:'send-y'})]
-   if(rect){
-     from.to=to
-     copy.className='keyFlight';copy.inert=true
-     Object.assign(copy.style,{left:(to.left-frame.left)*k+'px',top:(to.top-frame.top)*k+'px',width:to.width*k+'px',height:to.height*k+'px',
-       color:look.color,backgroundColor:look.backgroundColor})
-     pane.append(copy);line.classList.add('keyArriving')
-     const dx=(rect.left+rect.width/2-to.left-to.width/2)*k,dy=(rect.top+rect.height/2-to.top-to.height/2)*k
-     moves.push(motion(copy,[{translate:dx+'px 0'},{translate:'0 0'}],flyTime,{easing:flyX}),
-       motion(copy,[{transform:'translateY('+dy+'px) scale('+rect.width/to.width+')'},{transform:'translateY(0px) scale(1)'}],flyTime,{easing:flyY}),
-       motion(copy,[{opacity:0},{opacity:1}],60,{easing:'linear'}))
+   if(from.rect){
+     const look=getComputedStyle(key)
+     Object.assign(from,{to,paint:look.backgroundColor,ink:look.color,face:key.innerHTML})
+     line.classList.add('keyArriving')
    }
-   const job=landing={line,copy,name:rect?'keyArriving':'textArriving',moves:moves.filter(Boolean)},done=()=>{if(landing===job)stopLanding()}
-   if(from.to)Object.assign(from,{paint:look.backgroundColor,ink:look.color})
+   const job=landing={line,name:from.rect?'keyArriving':'textArriving',moves:moves.filter(Boolean)},done=()=>{if(landing===job)stopLanding()}
    from.move=moves[0]
    moves[0].finished.then(done,()=>{})
    return true

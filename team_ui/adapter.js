@@ -686,9 +686,8 @@ function recorderOf(app){
   else if(owed.has(id)){say('pick',{id});pick.click()}
   else took(id)                 // файл уже здесь, а приложение ещё не знает
  })
- return PEN=({button,host,video,toggle,bin,onReady,onMode})=>{
-  const compose=host.parentElement,part=name=>compose.querySelector('.'+name),own=['plus','write','mic']
-  let on=false
+ return PEN=({button,host,curtain,video,toggle,bin,onReady,onMode})=>{
+  const compose=host.parentElement,part=name=>compose.querySelector('.'+name)
   // Место — по раскладке, а не по виду: нажатая кнопка набухает, и на экране она в этот миг больше себя.
   const box=el=>{const r=compose.getBoundingClientRect();return{x:r.left+el.offsetLeft,y:r.top+el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}}
   const seat=()=>{
@@ -702,28 +701,11 @@ function recorderOf(app){
     accent:getComputedStyle(part('send')).backgroundColor,line:getComputedStyle(compose).getPropertyValue('--blue').trim(),
     day:/-day$/.test(compose.closest('.room')?.dataset.wallpaper||'')}
   }
-  const play=(frames,ms,easing='cubic-bezier(.2,.8,.3,1)')=>{
-   if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return
-   for(const name of own)part(name)?.animate(frames(name),{duration:ms,easing})
-  }
-  // Полоса записи — в приложении: наш раздел «запись» пуст и места не занимает.
-  const mode=(value,round)=>{onMode(value,round);compose.classList.remove('recording');host.hidden=true}
-  const hide=()=>{
-   armKey(button,false)
-   if(on)return
-   on=true;compose.classList.add('taken')
-   play(name=>[{opacity:1,scale:1},{opacity:0,scale:name==='write'?1:.3}],160,'ease-out')
-  }
-  const show=()=>{
-   if(!on)return
-   on=false;compose.classList.remove('taken')
-   play(name=>[{opacity:0,scale:name==='write'?1:.3},{opacity:1,scale:1}],220)
-  }
-  const watch=new ResizeObserver(()=>{if(on)say('place',seat())})
+  const watch=new ResizeObserver(()=>{if(curtain.isOn)say('place',seat())})
   watch.observe(compose)
   // Палец отпустили: сообщение встаёт в ленту сразу, файл приложение дописывает и отдаёт следом.
   const sent=d=>{
-   show();mode('idle',d.video)
+   curtain.show();onMode('idle',d.video)
    const from={rect:d.from&&new DOMRect(d.from.x,d.from.y,d.from.w,d.from.h)}
    const item=onReady(null,Number(d.seconds.toFixed(2)),!!d.video,from,d.video?d.shot:d.bars)
    if(item)owed.set(d.id,item)
@@ -731,29 +713,30 @@ function recorderOf(app){
    // Круг трогается вместе с лентой. Везёт её приложение — само и тронет; везёт страница — ждём её первого кадра.
    if(move)move.ready.then(tell,tell);else tell()
   }
+  const free=()=>armKey(button,false)
   const hear=d=>{
-   if(d.t==='tap'){armKey(button,false);toggle()}
-   else if(d.t==='on'){hide();mode('recording',d.video)}
-   else if(d.t==='still')mode('paused',video())
+   if(d.t==='tap'){free();toggle()}
+   else if(d.t==='on'){free();curtain.hide();onMode('recording',d.video)}
+   else if(d.t==='still')onMode('paused',video())
    else if(d.t==='quote')compose.querySelector('.refClose')?.click()
    else if(d.t==='sent')sent(d)
    else if(d.t==='off'){
-    show();mode('idle',video())
+    curtain.show();onMode('idle',video())
     const from=d.from&&new DOMRect(d.from.x,d.from.y,d.from.w,d.from.h)
     if(d.how==='cancel')bin(false,from)
     else if(d.how==='delete')bin(true)
    }
   }
   scene=hear
-  const free=()=>armKey(button,false)
   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,free)
   return{
-   active:()=>on,
+   active:()=>curtain.isOn,
    press(){armKey(button,true);say('press',seat())},
    // Нажали без пальца: с клавиатуры, из VoiceOver. Щелчок после касания приложение отличит само.
    click:()=>say('start',seat()),
    cancel:()=>say('cancel'),
-   destroy(){if(scene===hear)scene=null;watch.disconnect();if(on)say('drop')}
+   rest(){},                    // о звонке и о том, что экран погас, приложение знает само
+   destroy(){if(scene===hear)scene=null;watch.disconnect();if(curtain.isOn)say('drop')}
   }
  }
 }

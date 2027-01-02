@@ -36,9 +36,6 @@
 #amt .compose:not(.isEdit)>.send>svg:last-child,#amt .compose.isEdit>.send>svg:first-child{scale:.2;opacity:0}
 /* Чат открыли с черновиком: всё уже на местах. */
 #amt#amt#amt .compose.isStill :is(.mic,.send,.send>svg,.refSpace),#amt#amt#amt .compose.isStill>.write::before{transition:none!important}
-/* Пишет сама страница: полоса записи доходит до кнопки. */
-#amt#amt .compose.recording>.send{display:none!important}
-#amt .compose.recording>.recordArea{margin-right:46px}
 /* Кнопки ловят палец с запасом: он ложится рядом, а не точно в круг. */
 #amt .compose>:is(.plus,.mic,.send)::after{content:"";position:absolute;inset:-12px -3px -20px}
 #amt .compose>.plus::after{left:calc(-1*var(--foot-side))}

@@ -268,8 +268,9 @@ def _round(path: Path) -> tuple[Path, float, str, str]:
     mime, name = ("video/webm", "round.webm") if box == "matroska" else ("video/mp4", "round.mp4")
     ready = box == "mov" and v["codec_name"] == "h264" and side <= ROUND_SIDE
     side = min(side, ROUND_SIDE) // 2 * 2
+    # Опорный кадр — раз в секунду, как пишет приложение: при смене скорости айфон начинает с ближайшего, и ролик прыгал.
     picture = (["-c:v", "copy"] if ready else
-               ["-vf", f"scale={side}:{side},setsar=1", "-fps_mode", "vfr", "-c:v", "libx264",
+               ["-vf", f"scale={side}:{side},setsar=1", "-fps_mode", "vfr", "-c:v", "libx264", "-force_key_frames", "expr:gte(t,n_forced)",
                 "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-threads", "2"])
     tail = ["-t", str(MAX_ROUND + 1), "-movflags", "+faststart", "-map_metadata", "-1", "-f", "mp4"]
     out = path.with_name(path.name + ".mp4")

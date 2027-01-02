@@ -51,6 +51,11 @@
  #amt [aria-pressed=true] .docIcon.play::before{clip-path:path('M4.5 4.7 Q4.5 3 6.2 3 L8.3 3 Q10 3 10 4.7 L10 19.3 Q10 21 8.3 21 L6.2 21 Q4.5 21 4.5 19.3 Z M14 4.7 Q14 3 15.7 3 L17.8 3 Q19.5 3 19.5 4.7 L19.5 19.3 Q19.5 21 17.8 21 L15.7 21 Q14 21 14 19.3 Z')}
 }
 
+/* Кружок: в круге — его первый кадр. */
+#amt .docIcon.isFilm{overflow:hidden;background:#39393f}
+#amt .docIcon.isFilm>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.8)}
+#amt .docIcon.isFilm::before{z-index:1}
+
 /* Ссылка видна целиком, сколько поместится в четыре строки. */
 #amt .paperRow.isLink small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;color:var(--blue);white-space:normal;word-break:break-all}
 #amt .paperLinks{position:relative}
